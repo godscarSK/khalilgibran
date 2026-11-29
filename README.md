@@ -313,3 +313,9 @@ Qué tener en cuenta:
 ## v50
 - Estimaciones del DT: la tabla muestra solo Semana, Juvenil A, Juvenil B, RES y DT.
 - Tabla de Juveniles: los juveniles que aparecen en las Estimaciones llevan un asterisco amarillo junto a su Talento Estimado (no mueve el número); al pasar el cursor (o tocarlo en el celular) se ve una tabla con Juvenil A, Juvenil B y RES.
+
+## v51 — Alineaciones
+- Máximo de 5 cambios por alineación: junto al nombre se informa «Sustitutos: N»; si N > 5, ese texto y las filas de sustitutos de esa alineación se marcan en rojo (no se bloquea).
+- Con solo dos alineaciones visibles quedan una al lado de la otra (si la pantalla lo permite); con tres, dos y la última a todo el ancho.
+- Arrastrar un jugador sobre un jugador de otra alineación los intercambia (cada puesto conserva sus minutos). Si alguno ya está en la alineación contraria, se avisa y no se hace nada.
+- Nuevo botón «Incompletos» en la lista de jugadores: muestra solo a quienes tienen menos de 95% en la marca de entrenamiento (Avanzado o Formación); se combina con los otros filtros y se guarda en el dispositivo.

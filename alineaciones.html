@@ -344,6 +344,8 @@ select.ct { font: inherit; font-size: .8rem; min-height: 28px; padding: 0 6px; m
 .lrow { display: flex; gap: 16px; align-items: flex-start; }
 .lrow > .lu { flex: 1 1 0; min-width: 0; }
 .lu.off, .lrow.off { display: none; }
+.lrow.lgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.lrow.lgrid > .lu.wide { grid-column: 1 / -1; }
 .hbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hbar[hidden] { display: none; }
 .hbar .btn { min-height: 34px; padding: 4px 12px; }
@@ -360,6 +362,10 @@ select.ct { font: inherit; font-size: .8rem; min-height: 28px; padding: 0 6px; m
 .slot:nth-child(odd) { background: var(--zebra); }
 .srow { display: flex; align-items: center; gap: 7px; min-height: 40px; }
 .srow.sub { min-height: 36px; }
+.srow.sub.over { background: rgba(214, 40, 40, .24); border-radius: 4px; }
+.lu .lhl { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.lu .nsub { color: var(--muted); font-weight: 600; font-size: .85rem; }
+.lu .nsub.over { color: #d62828; font-weight: 800; }
 .subind { flex: none; width: calc(1.5rem + 58px + 7px); text-align: right; color: var(--muted); }
 .slot .no { flex: none; width: 1.5rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 .ent { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border-radius: 4px; padding: 1px 2px; }
@@ -438,6 +444,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   .pool .pt button.btn { white-space: nowrap; padding: 5px 8px; font-size: .9rem; }
   .lineups { grid-row: 2; }
   .lrow { flex-direction: column; }
+  .lrow.lgrid { grid-template-columns: minmax(0, 1fr); }
   .lrow > .lu { width: 100%; flex: none; }
 }
 </style>
@@ -470,7 +477,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
 
   <div id="status" role="status" aria-live="polite"></div>
   <div id="notices"></div>
-  <p class="hintline">Arrastra un apellido (con su marca) a un puesto; con el dedo, desde el asa ⠿. Con «＋» agregas un sustituto en el mismo número (hasta 3 por número) y los minutos se reparten solos (90, 45 o 30), aunque puedes cambiarlos a mano. Toca un apellido para ver sus skills. También puedes tocar el espacio a la derecha del apellido para seleccionarlo y luego tocar el puesto. La posición de cada puesto se puede cambiar. Al abrir la página se cargan los datos guardados en la nube; para guardar los cambios allí, presiona «Guardar Datos». Dentro de una alineación, arrastrar sobre otro puesto los intercambia; entre alineaciones, el jugador se mueve (deja de estar en la de origen). Para quitarlo, usa la ✕ o suéltalo sobre la lista de jugadores.</p>
+  <p class="hintline">Arrastra un apellido (con su marca) a un puesto; con el dedo, desde el asa ⠿. Con «＋» agregas un sustituto en el mismo número (hasta 3 por número) y los minutos se reparten solos (90 si está solo, 45 con sustitutos), aunque puedes cambiarlos a mano. Toca un apellido para ver sus skills. También puedes tocar el espacio a la derecha del apellido para seleccionarlo y luego tocar el puesto. La posición de cada puesto se puede cambiar. Al abrir la página se cargan los datos guardados en la nube; para guardar los cambios allí, presiona «Guardar Datos». Dentro de una alineación, arrastrar sobre otro puesto los intercambia; entre alineaciones, el jugador se mueve (deja de estar en la de origen), salvo que lo sueltes sobre otro jugador: entonces los dos intercambian sus lugares. Cada alineación admite hasta 5 sustitutos; si hay más, sus filas se marcan en rojo. Para quitarlo, usa la ✕ o suéltalo sobre la lista de jugadores.</p>
 
   <section class="trn" id="trn" aria-label="Entrenamiento por posición"></section>
 
@@ -486,6 +493,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
       <div class="pt">
         <input type="search" id="q" placeholder="Buscar" autocomplete="off" aria-label="Buscar jugador">
         <button class="btn" id="onlyFree" type="button" aria-pressed="false" title="Mostrar solo a los jugadores que no están en ninguna alineación">Sin alinear</button>
+        <button class="btn" id="incFilt" type="button" aria-pressed="false" title="Mostrar solo a los jugadores con menos de 95% de entrenamiento (se puede combinar con los otros filtros)">Incompletos</button>
         <span class="mkf" id="mkf" role="group" aria-label="Filtrar por la marca de la página Juveniles" hidden></span>
       </div>
       <div class="pf" id="posf" role="group" aria-label="Filtrar por posición del Plantel"></div>
@@ -533,6 +541,7 @@ const NT = 4;                // alineaciones de titulares (las demás son de juv
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const isJrPid = pid => /^j\d/.test(String(pid));
 const SLOTS = 11;
+const MAXCHG = 5;            // cambios (sustitutos) máximos por alineación; si se pasa, se marca en rojo
 const MAXSUB = 3;            // jugadores por número: titular y hasta dos sustitutos
 const LKEY = i => "j2" + String(i + 1).padStart(12, "0");
 const TRN_KEY = "j2000000000009";           // entrenamiento asignado a cada posición (también viaja por el servicio)
@@ -560,11 +569,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const num = v => (typeof v === "number" && Number.isFinite(v)) ? v : (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) ? Number(v) : null;
 const fmtDate = t => new Date(t).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
 
-const state = { players: [], juniors: [], mode: "t", q: "", onlyFree: false, pos: new Set(), jm: new Set(), sel: "", stamp: null };
+const state = { players: [], juniors: [], mode: "t", q: "", onlyFree: false, inc: false, pos: new Set(), jm: new Set(), sel: "", stamp: null };
 try { if (localStorage.getItem("equipo:almode") === "j") state.mode = "j"; } catch {}
 const FILT_KEY = "equipo:alfilt";   // botones de la lista de jugadores, guardados en este dispositivo
-try { const f = JSON.parse(localStorage.getItem(FILT_KEY)); if (f) { state.onlyFree = !!f.onlyFree; state.pos = new Set((f.pos || []).filter(x => typeof x === "string")); state.jm = new Set((f.jm || []).filter(x => typeof x === "string")); } } catch {}
-const saveFilt = () => { try { localStorage.setItem(FILT_KEY, JSON.stringify({ onlyFree: state.onlyFree, pos: [...state.pos], jm: [...state.jm] })); } catch {} };
+try { const f = JSON.parse(localStorage.getItem(FILT_KEY)); if (f) { state.onlyFree = !!f.onlyFree; state.inc = !!f.inc; state.pos = new Set((f.pos || []).filter(x => typeof x === "string")); state.jm = new Set((f.jm || []).filter(x => typeof x === "string")); } } catch {}
+const saveFilt = () => { try { localStorage.setItem(FILT_KEY, JSON.stringify({ onlyFree: state.onlyFree, inc: state.inc, pos: [...state.pos], jm: [...state.jm] })); } catch {} };
 const byPid = new Map();
 
 /* ─────────────── Carga de datos ─────────────── */
@@ -1097,6 +1106,7 @@ const formPct = pid => {   // jugadores sin marca ENT: Entrenamiento de Formaci�
   const base = co * 93 / 90 + cf * 70 / 90;
   return base <= 93 ? base : base < 186 ? 93 + 7 * (base - 93) / 93 : 100;
 };
+const pctOf = pid => estPos[pid] === "ENT" ? advPct(pid).pct : formPct(pid);   // porcentaje que muestra la marca de entrenamiento
 const advHtml = pid => {
   const ps = new Set(playLines(pid).filter(x => !x.jr && x.pos !== "—").map(x => x.pos));
   if (ps.size > 1) return `<span class="adv warn" title="El jugador está alineado en posiciones distintas">!</span>`;
@@ -1124,6 +1134,7 @@ function renderPool() {
   const ordOf = p => jr ? (JORD[posOf(p)] ?? 99) : (POS_ORDER[posOf(p)] ?? 99);
   const rows = list.filter(p => {
     if (state.onlyFree && countOf(p.pid)) return false;
+    if (!jr && state.inc && !(pctOf(p.pid) < 95)) return false;
     if (!jr && state.pos.size && !state.pos.has(estPos[p.pid])) return false;
     if (jr && state.jm.size && !state.jm.has(jPos[p.id] || "")) return false;
     return !q || p.full.toLowerCase().includes(q) || p.pid.includes(q);
@@ -1131,7 +1142,7 @@ function renderPool() {
   const free = list.filter(p => !countOf(p.pid)).length;
   $("#poolTitle").textContent = jr ? "Juveniles" : "Jugadores";
   $("#poolInfo").textContent = list.length ? `${list.length} ${jr ? "juveniles" : "jugadores"} · ${free} sin alinear` : "";
-  $("#posf").hidden = jr; $("#mkf").hidden = !jr;
+  $("#posf").hidden = jr; $("#mkf").hidden = !jr; $("#incFilt").hidden = jr;
   $("#poolList").innerHTML = rows.length ? rows.map(p => {
     const n = countOf(p.pid);
     return `<div class="pl${n ? "" : " free"}${state.sel === p.pid ? " sel" : ""}" data-pid="${esc(p.pid)}" title="${esc(p.full)} · en ${n} de ${den} ${den === 1 ? "alineación" : "alineaciones"}">
@@ -1145,6 +1156,9 @@ try { const h = JSON.parse(localStorage.getItem(HIDE_KEY)); if (Array.isArray(h)
 function applyHidden() {
   document.querySelectorAll("article.lu").forEach(a => a.classList.toggle("off", hiddenLu.has(+a.dataset.l)));
   document.querySelectorAll(".lrow").forEach(r => r.classList.toggle("off", [...r.querySelectorAll("article.lu")].every(a => a.classList.contains("off"))));
+  // Las alineaciones visibles se acomodan de a dos por fila; si queda una sola en su fila, ocupa todo el ancho.
+  const vis = [...document.querySelectorAll("#luT article.lu:not(.off)")];
+  vis.forEach((a, n) => a.classList.toggle("wide", n === vis.length - 1 && vis.length % 2 === 1));
   const bar = $("#hbar");
   bar.hidden = !hiddenLu.size;
   bar.innerHTML = [...hiddenLu].sort().map(i => `<button class="btn" type="button" data-show="${i}" title="Volver a mostrar esta alineación">Mostrar ${esc(LINEUPS[i].name)}</button>`).join("");
@@ -1152,12 +1166,12 @@ function applyHidden() {
 }
 function buildLineups() {
   const art = (l, i) => `<article class="lu" data-l="${i}">
-    <div class="lh"><h2>${esc(l.name)}</h2><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
+    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
     <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese día se jugó Copa Chile (sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el Porcentaje de Entrenamiento Avanzado"><option value="C">Copa</option><option value="A">Amistoso</option></select>` : ""}
       <input class="rival" type="text" maxlength="30" placeholder="Rival" aria-label="Rival de ${esc(l.name)}" data-r="${i}">
       <input class="date" type="date" aria-label="Fecha de ${esc(l.name)}" data-d="${i}"></div>
     <ol class="slots" data-slots="${i}"></ol></article>`;
-  $("#lineups").innerHTML = `<div id="luT"><div class="hbar" id="hbar" hidden></div><div class="lrow">${art(LINEUPS[0], 0)}${art(LINEUPS[1], 1)}</div><div class="lrow">${art(LINEUPS[2], 2)}${art(LINEUPS[3], 3)}</div></div>`
+  $("#lineups").innerHTML = `<div id="luT"><div class="hbar" id="hbar" hidden></div><div class="lrow lgrid">${art(LINEUPS[0], 0)}${art(LINEUPS[1], 1)}${art(LINEUPS[2], 2)}${art(LINEUPS[3], 3)}</div></div>`
     + `<div id="luJ" hidden><div class="lrow">${art(LINEUPS[4], 4)}</div></div>`;
   applyHidden(); syncMeta(); applyMode();
 }
@@ -1217,11 +1231,12 @@ function entHtml(i, j, k) {
 function renderSlots() {
   readEntrenamiento();
   LINEUPS.forEach((_, i) => {
-    const L = lu[i];
+    const L = lu[i], nSub = L.s.reduce((a, es) => a + Math.max(0, es.length - 1), 0), over = nSub > MAXCHG;
+    const ns = document.querySelector(`[data-ns="${i}"]`); ns.textContent = `Sustitutos: ${nSub}`; ns.classList.toggle("over", over);
     $(`[data-slots="${i}"]`).innerHTML = L.s.map((es, j) => {
       const main = es.length ? entHtml(i, j, 0) : `<span class="ent empty" data-l="${i}" data-j="${j}" data-k="0"><span class="nm">Vacío</span></span>`;
       const plus = es.length && es.length < MAXSUB ? `<button class="plus" type="button" data-plus="${i},${j}" aria-label="Agregar un sustituto en el número ${j + 1}" title="Agregar un sustituto en este número (suelta aquí a un jugador, o selecciónalo y toca)">＋</button>` : "";
-      const subs = es.slice(1).map((_, k) => `<div class="srow sub"><span class="subind" aria-hidden="true">↳</span>${entHtml(i, j, k + 1)}</div>`).join("");
+      const subs = es.slice(1).map((_, k) => `<div class="srow sub${over ? " over" : ""}"><span class="subind" aria-hidden="true">↳</span>${entHtml(i, j, k + 1)}</div>`).join("");
       return `<li class="slot" data-l="${i}" data-j="${j}"><div class="srow"><span class="no">${j + 1}</span>${spSelect(i, j)}${main}${plus}</div>${subs}</li>`;
     }).join("");
     document.querySelector(`[data-n="${i}"]`).textContent = L.s.filter(es => es.length).length;
@@ -1307,6 +1322,16 @@ function exportLineups() {
 }
 function removeEntry(i, j, k) { if (!lu[i].s[j][k]) return; lu[i].s[j].splice(k, 1); saveLineup(i); }
 
+// Un jugador arrastrado sobre otro jugador de OTRA alineación: los dos intercambian sus lugares (cada puesto conserva sus minutos).
+function swapAcross(from, tl, tj, tk) {
+  const O = lu[from.l].s[from.j][from.k], T = lu[tl].s[tj][tk];
+  if (!O || !T) return false;
+  if (wrongList(tl, O.p) || wrongList(from.l, T.p)) return false;
+  const a = findIn(tl, O.p), b = findIn(from.l, T.p);
+  if (a || b) { toast(a ? "Ese jugador ya está en la otra alineación" : "El otro jugador ya está en la alineación de origen"); return false; }
+  const p = O.p; O.p = T.p; T.p = p;
+  saveLineup(from.l); saveLineup(tl); return true;
+}
 let drag = null, suppressClick = false;
 function startDrag(e, el) {
   const ent = el.closest(".ent");
@@ -1365,6 +1390,8 @@ function onUp(e) {
   if (!was) return;
   suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
   const t = dropTarget(e.clientX, e.clientY);
+  const tgtEnt = t.el && t.el.closest(".ent[data-k]:not(.empty)");
+  if (t.mark && d.from && tgtEnt && +tgtEnt.dataset.l !== d.from.l) { swapAcross(d.from, +tgtEnt.dataset.l, +tgtEnt.dataset.j, +tgtEnt.dataset.k); renderAll(); return; }
   if (t.mark) {
     const ok = dropAt(t.el, d.pid);
     // Entre alineaciones, el jugador se mueve: deja de estar en la de origen.
@@ -1442,6 +1469,8 @@ function init() {
   $("#q").addEventListener("input", e => { state.q = e.target.value; renderPool(); });
   $("#onlyFree").addEventListener("click", e => { state.onlyFree = !state.onlyFree; e.currentTarget.setAttribute("aria-pressed", String(state.onlyFree)); saveFilt(); renderPool(); });
   $("#onlyFree").setAttribute("aria-pressed", String(state.onlyFree));
+  $("#incFilt").addEventListener("click", e => { state.inc = !state.inc; e.currentTarget.setAttribute("aria-pressed", String(state.inc)); saveFilt(); renderPool(); });
+  $("#incFilt").setAttribute("aria-pressed", String(state.inc));
   $("#syncBtn").hidden = !CONFIG.estUrl;
   $("#syncBtn").addEventListener("click", saveNow);
   $("#posf").innerHTML = EST_OPTS.map(o => `<button type="button" data-pos="${o}" aria-pressed="${state.pos.has(o)}" title="Mostrar solo a los jugadores marcados ${o} en el Plantel (puedes combinar varias)">${o}</button>`).join("");
