@@ -326,3 +326,8 @@ Qué tener en cuenta:
 - Estimaciones del DT: columnas Talento A (Talento Estimado del juvenil, igual que en la tabla) y Talento B (si la API lo trae en un campo de juniorB cuyo nombre contenga «talent»); la tabla cabe sin scroll horizontal.
 - (v53) Estimaciones del DT: Juvenil B también se reconoce como uno de tus juveniles (por su id o, si no, por su nombre); Talento A y Talento B salen de la tabla Juveniles, y el asterisco de Talento Estimado aparece también en los juveniles que figuran como B.
 - (v54) Estimaciones del DT: columnas R2 y Semanas (semanas entrenadas) a la derecha de Talento A y de Talento B; nombre y talento de A en rojo, de B en azul; RES en rojo si es A y azul si es B. El asterisco de Talento Estimado se muestra en todos los juveniles mencionados (A o B), aunque aún no tengan talento calculado. Egresados: el nombre y su botón siempre en una sola línea.
+
+## v55 — Alineaciones: botón AUTO
+- Botón **AUTO** (barra superior): abre una tabla de jugadores (Marca, Posición con "!" si no coincide con el entrenamiento de la semana, Minutos de la semana —por defecto 360—, Titular) y un panel con los partidos de la semana (incluir, Tipo, Prioridad: Titulares / Entrenables / Extras / Ninguno / Corner Tactic).
+- **Calcular** muestra una vista previa por partido (4-4-2, máx. 1 POR, 5 DEF, 5 MED, 3 DEL, máx. 5 cambios, ENT no titulares 22′ si hacen falta) y un informe de quién no alcanza ENT ≥96 % Avanzado / titulares ≥90 % Formación. **Aplicar** guarda las alineaciones (luego "Guardar Datos"); **Deshacer** restaura las anteriores.
+- Corner Tactic: EXT en los puestos 2–5, resto ENT. Algoritmo voraz de mejor esfuerzo.
