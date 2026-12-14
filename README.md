@@ -362,3 +362,8 @@ Qué tener en cuenta:
 - Entrenables: se tolera hasta 25′ sobre el mínimo; más allá se penaliza fuerte. Si hay un cambio doble (3 en un puesto) se prefieren entrenables de esa posición entre sí.
 - EXT: respetan su posición asignada (p. ej. un EXT con orden GK juega de arquero) y no participan en sustituciones (puesto individual de 90′). En Corner Tactic cada EXT ocupa un puesto de su posición.
 - La revisión puede cambiar la formación de un partido (máx. 1/5/5/3; mín. 3 DEF, 3 MED, 1 DEL) cuando no hay jugadores suficientes de una posición. El informe avisa si algún titular supera 180′ o algún entrenable juega bastante más del mínimo por falta de jugadores de su posición.
+
+## v61 — AUTO: arquero n.º 1, relleno con EXT, números de Corner Tactic
+- El arquero siempre es el número 1 (también en Corner Tactic).
+- Los entrenables ya no son relleno: pasado su mínimo solo juegan lo que el reparto exige; los puestos sobrantes los toman titulares (máx. 180′) o EXT.
+- Corner Tactic: los números 2–5 se asignan primero a EXT, luego a titulares y solo si es necesario a puestos con entrenables.

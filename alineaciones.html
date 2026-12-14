@@ -1404,7 +1404,7 @@ function autoPlan(pls, games) {
     // 4) EXT de Corner Tactic (solo en los puestos que sobran)
     slots.filter(sl => sl.ex).forEach(sl => { const x = sl.exP && avail(sl.exP) ? sl.exP : null; if (x) { sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); } else sl.ex = false; });
     // 5) minutos que sobran en un puesto: otro jugador de esa posición (ENT, luego titulares) o, si no hay, se alargan los minutos del último
-    const spare = sl => [...ents(), ...tits()].find(p => avail(p) && p.pos === sl.pos && need(p) === 0);
+    const spare = sl => tits().find(p => avail(p) && p.pos === sl.pos && need(p) === 0);
     slots.filter(sl => !sl.ex).forEach(sl => {
       if (sl.left <= 0) return;
       if (sl.es.length === 0) { const p = spare(sl); if (p) place(p, sl, 90); return; }
@@ -1463,12 +1463,12 @@ function autoCost(pls, GS, firstOff) {
     if (tgt && !p.inj && autoOk(p, p.pos)) {
       const short = Math.max(0, tgt - b);
       if (short > 0.01) { anyShort = true; const wt = p.ent ? 4 : 1 + Math.max(0, 45 - (p.age ?? 30)) / 30; cost += wt * (20000 + 3000 * short); }
-      else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 0.5 * Math.max(0, b - tgt);
+      else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 8 * Math.max(0, b - tgt);
     } else if (p.ent && !p.inj) cost += 100 * m;
     if (!p.ent && p.tit && m > 180) cost += 3000 * (m - 180);
     if (!p.ent) cost += 0.04 * m * m;
   }
-  for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += (anyShort ? 50 : 2) * (mins[p.pid] || 0);
+  for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += (anyShort ? 6 : 2) * (mins[p.pid] || 0);
   GS.forEach(G => {
     let sb = 0;
     G.slots.forEach(sl => {
@@ -1532,7 +1532,9 @@ function autoBuild(G, pls) {
   const { g, slots } = G;
   const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
   slots.forEach(s => { s.done = false; });
-  if (g.mode === "CT") slots.filter(s => s.ex).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });   // Corner Tactic: puestos 2 a 5 para los EXT
+  const gk = slots.find(s => s.pos === "GK"); if (gk) { num[0] = gk; free.splice(free.indexOf(0), 1); gk.done = true; }   // el arquero siempre es el número 1
+  // Corner Tactic: los puestos 2 a 5 son, en este orden de preferencia, EXT, titulares y solo si es necesario entrenables
+  if (g.mode === "CT") slots.filter(s => !s.done).sort((a, b) => (b.ex ? 1 : 0) - (a.ex ? 1 : 0) || a.es.filter(e => e.p.ent).length - b.es.filter(e => e.p.ent).length).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });
   slots.filter(s => !s.done).sort((a, b) => SLOT_POS_OPTS.indexOf(a.pos) - SLOT_POS_OPTS.indexOf(b.pos)).forEach(s => { const ix = free.find(i => BASE_POS[i] === s.pos); if (ix === undefined) defer.push(s); else { num[ix] = s; free.splice(free.indexOf(ix), 1); } });
   defer.forEach(s => { num[free.shift()] = s; });
   const P = BASE_POS.slice();
