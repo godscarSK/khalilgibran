@@ -532,9 +532,9 @@ const CONFIG = {
 // Las cuatro alineaciones, en orden. Cada una viaja por el servicio con una clave propia («j2» + 12 dígitos) que las otras páginas ignoran.
 const LINEUPS = [
   { name: "Copa Internacional", day: "Viernes" },
-  { name: "Liga 1",     day: "Domingo" },
-  { name: "Copa/Amistoso", day: "Lunes", ct: true },   // ct: se elige si ese día fue Copa (cuenta como CO) o Amistoso (CF)
-  { name: "Liga 2",     day: "Miércoles" },
+  { name: "Liga 1",     day: "Domingo", ct: true, cl: "Liga" },
+  { name: "Copa/Amistoso", day: "Lunes", ct: true, cl: "Copa" },   // ct: se elige si ese partido fue oficial (cl: Copa o Liga, cuenta como CO) o Amistoso (CF); se guarda en la nube con la alineación
+  { name: "Liga 2",     day: "Miércoles", ct: true, cl: "Liga" },
   { name: "Juveniles",  day: "Martes", jr: true }          // alineación de juveniles: sección aparte, con su propia lista
 ];
 const NT = 4;                // alineaciones de titulares (las demás son de juveniles)
@@ -1084,7 +1084,7 @@ function playLines(pid) {
   lu.forEach((L, i) => L.s.forEach((es, j) => es.forEach(e => {
     if (e.p !== pid) return;
     const m = entMin(es, e); if (!m) return;
-    const nm = LINEUPS[i].ct ? (L.k === "A" ? "Amistoso" : "Copa") : LINEUPS[i].name;
+    const nm = LINEUPS[i].ct ? (L.k === "A" ? "Amistoso" : LINEUPS[i].cl === "Liga" ? LINEUPS[i].name : "Copa") : LINEUPS[i].name;
     out.push({ m, nm: nm.toUpperCase(), pos: L.p[j] || "—", jr: !!LINEUPS[i].jr });
   })));
   return out;
@@ -1167,7 +1167,7 @@ function applyHidden() {
 function buildLineups() {
   const art = (l, i) => `<article class="lu" data-l="${i}">
     <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
-    <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese día se jugó Copa Chile (sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el Porcentaje de Entrenamiento Avanzado"><option value="C">Copa</option><option value="A">Amistoso</option></select>` : ""}
+    <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese partido fue oficial (${l.cl}: sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el porcentaje de entrenamiento"><option value="C">${l.cl}</option><option value="A">Amistoso</option></select>` : ""}
       <input class="rival" type="text" maxlength="30" placeholder="Rival" aria-label="Rival de ${esc(l.name)}" data-r="${i}">
       <input class="date" type="date" aria-label="Fecha de ${esc(l.name)}" data-d="${i}"></div>
     <ol class="slots" data-slots="${i}"></ol></article>`;

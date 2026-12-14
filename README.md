@@ -319,3 +319,9 @@ Qué tener en cuenta:
 - Con solo dos alineaciones visibles quedan una al lado de la otra (si la pantalla lo permite); con tres, dos y la última a todo el ancho.
 - Arrastrar un jugador sobre un jugador de otra alineación los intercambia (cada puesto conserva sus minutos). Si alguno ya está en la alineación contraria, se avisa y no se hace nada.
 - Nuevo botón «Incompletos» en la lista de jugadores: muestra solo a quienes tienen menos de 95% en la marca de entrenamiento (Avanzado o Formación); se combina con los otros filtros y se guarda en el dispositivo.
+
+## v52
+- Alineaciones: Liga 1 y Liga 2 tienen un selector Liga/Amistoso (como Copa/Amistoso). Se guarda dentro de la alineación y se sube a la nube con «Guardar Datos»; Amistoso cuenta como CF en el porcentaje de entrenamiento.
+- Juveniles: al ordenar por «Juvenil» se usa el apellido (la última palabra del nombre).
+- Estimaciones del DT: columnas Talento A (Talento Estimado del juvenil, igual que en la tabla) y Talento B (si la API lo trae en un campo de juniorB cuyo nombre contenga «talent»); la tabla cabe sin scroll horizontal.
+- (v53) Estimaciones del DT: Juvenil B también se reconoce como uno de tus juveniles (por su id o, si no, por su nombre); Talento A y Talento B salen de la tabla Juveniles, y el asterisco de Talento Estimado aparece también en los juveniles que figuran como B.

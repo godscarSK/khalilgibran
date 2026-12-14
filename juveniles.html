@@ -315,7 +315,10 @@ dialog.egr { width: min(900px, calc(100vw - 24px)); }
 .c-reg .cmpstar { position: absolute; left: 100%; top: -.3em; margin-left: 1px; color: #f5c400; font-weight: 900; font-size: 1.5em; line-height: 1; text-shadow: 0 0 1px #7a5f00, 0 0 1px #7a5f00; }
 .cmptip { position: fixed; z-index: 1000; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: .85rem; pointer-events: none; }
 .cmptip table { border-collapse: collapse; } .cmptip th, .cmptip td { padding: 2px 8px; text-align: left; white-space: nowrap; } .cmptip th { border-bottom: 1px solid var(--line); }
-#cmpTable { width: 100%; border-collapse: collapse; font-size: .9rem; }
+#cmpDlg .egr-wrap { max-height: 70vh; overflow-x: hidden; }
+#cmpTable th, #cmpTable td { padding: 4px 8px; white-space: normal; }
+#cmpTable td.num, #cmpTable th { text-align: center; }
+#cmpTable { width: 100%; table-layout: auto; border-collapse: collapse; font-size: .9rem; }
 pre.cmpraw { max-height: 55vh; overflow: auto; margin: 0 0 12px; padding: 8px; font-size: .78rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: pre-wrap; word-break: break-word; }
 .egr-wrap table.hidep th:nth-child(8), .egr-wrap table.hidep td:nth-child(8) { display: none; }
 .egr-wrap th.srt { cursor: pointer; user-select: none; }
@@ -798,9 +801,19 @@ function cmpBuild() {
   const byId = new Map(state.players.filter(p => p.id != null).map(p => [String(p.id), p]));
   const flat = arr.map(x => (x && typeof x === "object") ? cmpFlatten(x) : {});
   const cols = []; flat.forEach(f => Object.keys(f).forEach(k => { if (!cols.includes(k)) cols.push(k); }));
-  const idCol = cols.find(k => /(^|\.)(junior(_)?id|junior\.id|id)$/i.test(k) && flat.some(f => byId.has(String(f[k]))));
-  cmpIdx.rows = flat.map(f => { const id = idCol ? String(f[idCol]) : ""; return { id, week: f.week ?? "", a: (byId.get(id) || {}).name || "", b: f["juniorB.fullName.full"] ?? "", res: f.result ?? "", dt: f["coach.level"] ?? "" }; });
-  cmpIdx.rows.forEach(r => { if (!r.id) return; if (!cmpIdx.by.has(r.id)) cmpIdx.by.set(r.id, []); cmpIdx.by.get(r.id).push(r); });
+  const idCol = cols.find(k => !/^juniorB/i.test(k) && /(^|\.)(junior(_)?id|junior\.id|id)$/i.test(k) && flat.some(f => byId.has(String(f[k]))));
+  // Juvenil B también es uno de tus juveniles: se identifica por su id (campo id de juniorB) o, si no, por su nombre, y su Talento Estimado sale de la tabla Juveniles.
+  const bCol = cols.find(k => /^juniorB\b.*(^|\.)id$/i.test(k) && flat.some(f => byId.has(String(f[k]))));
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const byName = new Map(state.players.map(p => [norm(p.name), p]));
+  const talent = pl => pl ? regCol("treal", progOf(pl)).t : "";
+  cmpIdx.rows = flat.map(f => {
+    const id = idCol ? String(f[idCol]) : "", pa = byId.get(id), bn = f["juniorB.fullName.full"] ?? "";
+    const pb = (bCol && byId.get(String(f[bCol]))) || byName.get(norm(bn)) || null;
+    return { id, idB: pb && pb.id != null ? String(pb.id) : "", week: f.week ?? "", a: (pa || {}).name || "", ta: talent(pa), b: bn || (pb || {}).name || "", tb: talent(pb), res: f.result ?? "", dt: f["coach.level"] ?? "" };
+  });
+  const add = (id, r) => { if (!id) return; if (!cmpIdx.by.has(id)) cmpIdx.by.set(id, []); const l = cmpIdx.by.get(id); if (!l.includes(r)) l.push(r); };
+  cmpIdx.rows.forEach(r => { add(r.id, r); add(r.idB, r); });
   cmpIdx.ok = true;
 }
 // Contenido de las celdas de regresión; en «Talento Estimado» lleva un asterisco amarillo (sin mover el número) si el juvenil está en las Estimaciones del DT.
@@ -832,10 +845,10 @@ function cmpOpen() {
   raw.textContent = JSON.stringify(c.error ? { error: c.error } : c.data, null, 2);
   if (c.error) { body.innerHTML = `<tr><td>No se pudieron descargar: ${esc(c.error)}</td></tr>`; return; }
   if (cmpIdx.ok) {
-    const H = ["Semana", "Juvenil A", "Juvenil B", "RES", "DT"];
+    const H = ["Semana", "Juvenil A", "Talento A", "Juvenil B", "Talento B", "RES", "DT"];
     head.innerHTML = `<tr>${H.map(h => `<th>${h}</th>`).join("")}</tr>`;
-    body.innerHTML = cmpIdx.rows.map(r => `<tr><td>${esc(r.week)}</td><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${esc(r.res)}</td><td>${esc(r.dt)}</td></tr>`).join("");
-    cmpText = [H.join("\t"), ...cmpIdx.rows.map(r => [r.week, r.a, r.b, r.res, r.dt].join("\t"))].join("\n");
+    body.innerHTML = cmpIdx.rows.map(r => `<tr><td class="num">${esc(r.week)}</td><td>${esc(r.a)}</td><td class="num">${esc(r.ta || "—")}</td><td>${esc(r.b)}</td><td class="num">${esc(r.tb || "—")}</td><td class="num">${esc(r.res)}</td><td class="num">${esc(r.dt)}</td></tr>`).join("");
+    cmpText = [H.join("\t"), ...cmpIdx.rows.map(r => [r.week, r.a, r.ta, r.b, r.tb, r.res, r.dt].join("\t"))].join("\n");
     return;
   }
   const { arr } = cmpRows(c.data);
@@ -1341,6 +1354,7 @@ function buildHead() {
   }).join("");
 }
 function sortValue(p, key) {
+  if (key === "name") { const w = String(p.name || "").trim().split(/\s+/); return w.length ? (w[w.length - 1] + " " + w.slice(0, -1).join(" ")).trim() : null; }   // por apellido: el último nombre
   if (key === "chk") return { V: 5, G: 4, Y: 3, R: 2, "2": 1 }[chkVal(p)] || 0;
   if (key === "lvlFinal") { const r = levelFinalOf(p); return r ? r.v : null; }
   if (key === "ageOut") return ageOutOf(p);
