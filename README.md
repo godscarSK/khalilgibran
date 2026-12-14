@@ -325,3 +325,4 @@ Qué tener en cuenta:
 - Juveniles: al ordenar por «Juvenil» se usa el apellido (la última palabra del nombre).
 - Estimaciones del DT: columnas Talento A (Talento Estimado del juvenil, igual que en la tabla) y Talento B (si la API lo trae en un campo de juniorB cuyo nombre contenga «talent»); la tabla cabe sin scroll horizontal.
 - (v53) Estimaciones del DT: Juvenil B también se reconoce como uno de tus juveniles (por su id o, si no, por su nombre); Talento A y Talento B salen de la tabla Juveniles, y el asterisco de Talento Estimado aparece también en los juveniles que figuran como B.
+- (v54) Estimaciones del DT: columnas R2 y Semanas (semanas entrenadas) a la derecha de Talento A y de Talento B; nombre y talento de A en rojo, de B en azul; RES en rojo si es A y azul si es B. El asterisco de Talento Estimado se muestra en todos los juveniles mencionados (A o B), aunque aún no tengan talento calculado. Egresados: el nombre y su botón siempre en una sola línea.

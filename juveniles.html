@@ -300,7 +300,7 @@ dialog.egr { width: min(900px, calc(100vw - 24px)); }
 .egr-wrap th, .egr-wrap td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--line); }
 .egr-wrap th { position: sticky; top: 0; background: var(--head-bg); }
 .egr-wrap .btn.mini { padding: 0 5px; min-height: 0; line-height: 1.4; font-size: .8rem; margin-left: 4px; vertical-align: baseline; }
-.egr-wrap td.egr-n { white-space: normal; }
+.egr-wrap td.egr-n { white-space: nowrap; }
 /* Las tres primeras columnas (Nombre, Edad Final, Nivel Final) quedan fijas al desplazar hacia los lados. */
 .egr-wrap .c1, .egr-wrap .c2, .egr-wrap .c3 { position: sticky; z-index: 1; box-sizing: border-box; }
 .egr-wrap .c1 { left: 0; width: 140px; min-width: 140px; max-width: 140px; }
@@ -318,6 +318,10 @@ dialog.egr { width: min(900px, calc(100vw - 24px)); }
 #cmpDlg .egr-wrap { max-height: 70vh; overflow-x: hidden; }
 #cmpTable th, #cmpTable td { padding: 4px 8px; white-space: normal; }
 #cmpTable td.num, #cmpTable th { text-align: center; }
+#cmpTable td.ca { color: #d62828; font-weight: 600; } #cmpTable td.cb { color: #1d63d8; font-weight: 600; }
+:root[data-theme="dark"] #cmpTable td.ca { color: #ff7b7b; } :root[data-theme="dark"] #cmpTable td.cb { color: #7fb2ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #cmpTable td.ca { color: #ff7b7b; } :root:not([data-theme="light"]) #cmpTable td.cb { color: #7fb2ff; } }
+#cmpDlg { width: min(1100px, calc(100vw - 24px)); }
 #cmpTable { width: 100%; table-layout: auto; border-collapse: collapse; font-size: .9rem; }
 pre.cmpraw { max-height: 55vh; overflow: auto; margin: 0 0 12px; padding: 8px; font-size: .78rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: pre-wrap; word-break: break-word; }
 .egr-wrap table.hidep th:nth-child(8), .egr-wrap table.hidep td:nth-child(8) { display: none; }
@@ -805,12 +809,13 @@ function cmpBuild() {
   // Juvenil B también es uno de tus juveniles: se identifica por su id (campo id de juniorB) o, si no, por su nombre, y su Talento Estimado sale de la tabla Juveniles.
   const bCol = cols.find(k => /^juniorB\b.*(^|\.)id$/i.test(k) && flat.some(f => byId.has(String(f[k]))));
   const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-  const byName = new Map(state.players.map(p => [norm(p.name), p]));
-  const talent = pl => pl ? regCol("treal", progOf(pl)).t : "";
+  const tok = t => norm(t).split(" ").sort().join(" ");
+  const byName = new Map(state.players.map(p => [norm(p.name), p])), byTok = new Map(state.players.map(p => [tok(p.name), p]));
+  const talent = pl => pl ? regCol("treal", progOf(pl)).t : "", r2 = pl => pl ? regCol("r2", progOf(pl)).t : "", wk = pl => pl ? cellText(pl, "weeksIn") : "";
   cmpIdx.rows = flat.map(f => {
     const id = idCol ? String(f[idCol]) : "", pa = byId.get(id), bn = f["juniorB.fullName.full"] ?? "";
-    const pb = (bCol && byId.get(String(f[bCol]))) || byName.get(norm(bn)) || null;
-    return { id, idB: pb && pb.id != null ? String(pb.id) : "", week: f.week ?? "", a: (pa || {}).name || "", ta: talent(pa), b: bn || (pb || {}).name || "", tb: talent(pb), res: f.result ?? "", dt: f["coach.level"] ?? "" };
+    const pb = (bCol && byId.get(String(f[bCol]))) || byName.get(norm(bn)) || byTok.get(tok(bn)) || null;
+    return { id, idB: pb && pb.id != null ? String(pb.id) : "", week: f.week ?? "", a: (pa || {}).name || "", ta: talent(pa), ra: r2(pa), sa: wk(pa), b: bn || (pb || {}).name || "", tb: talent(pb), rb: r2(pb), sb: wk(pb), res: f.result ?? "", dt: f["coach.level"] ?? "" };
   });
   const add = (id, r) => { if (!id) return; if (!cmpIdx.by.has(id)) cmpIdx.by.set(id, []); const l = cmpIdx.by.get(id); if (!l.includes(r)) l.push(r); };
   cmpIdx.rows.forEach(r => { add(r.id, r); add(r.idB, r); });
@@ -818,9 +823,8 @@ function cmpBuild() {
 }
 // Contenido de las celdas de regresión; en «Talento Estimado» lleva un asterisco amarillo (sin mover el número) si el juvenil está en las Estimaciones del DT.
 function regInner(key, t, id) {
-  if (!t) return "—";
-  if (key === "treal" && id != null && cmpIdx.by.has(String(id))) return `<span class="te" data-cmp="${esc(String(id))}">${esc(t)}<span class="cmpstar" aria-hidden="true">*</span></span>`;
-  return esc(t);
+  if (key === "treal" && id != null && cmpIdx.by.has(String(id))) return `<span class="te" data-cmp="${esc(String(id))}">${t ? esc(t) : "—"}<span class="cmpstar" aria-hidden="true">*</span></span>`;
+  return t ? esc(t) : "—";
 }
 function cmpTipShow(el) {
   const rows = cmpIdx.by.get(el.dataset.cmp); if (!rows) return;
@@ -845,10 +849,11 @@ function cmpOpen() {
   raw.textContent = JSON.stringify(c.error ? { error: c.error } : c.data, null, 2);
   if (c.error) { body.innerHTML = `<tr><td>No se pudieron descargar: ${esc(c.error)}</td></tr>`; return; }
   if (cmpIdx.ok) {
-    const H = ["Semana", "Juvenil A", "Talento A", "Juvenil B", "Talento B", "RES", "DT"];
+    const H = ["Semana", "Juvenil A", "Talento A", "R2", "Semanas", "Juvenil B", "Talento B", "R2", "Semanas", "RES", "DT"];
     head.innerHTML = `<tr>${H.map(h => `<th>${h}</th>`).join("")}</tr>`;
-    body.innerHTML = cmpIdx.rows.map(r => `<tr><td class="num">${esc(r.week)}</td><td>${esc(r.a)}</td><td class="num">${esc(r.ta || "—")}</td><td>${esc(r.b)}</td><td class="num">${esc(r.tb || "—")}</td><td class="num">${esc(r.res)}</td><td class="num">${esc(r.dt)}</td></tr>`).join("");
-    cmpText = [H.join("\t"), ...cmpIdx.rows.map(r => [r.week, r.a, r.ta, r.b, r.tb, r.res, r.dt].join("\t"))].join("\n");
+    const d = v => esc(v || "—");
+    body.innerHTML = cmpIdx.rows.map(r => `<tr><td class="num">${esc(r.week)}</td><td class="ca">${esc(r.a)}</td><td class="num ca">${d(r.ta)}</td><td class="num">${d(r.ra)}</td><td class="num">${d(r.sa)}</td><td class="cb">${esc(r.b)}</td><td class="num cb">${d(r.tb)}</td><td class="num">${d(r.rb)}</td><td class="num">${d(r.sb)}</td><td class="num${String(r.res).trim().toUpperCase() === "A" ? " ca" : String(r.res).trim().toUpperCase() === "B" ? " cb" : ""}">${esc(r.res)}</td><td class="num">${esc(r.dt)}</td></tr>`).join("");
+    cmpText = [H.join("\t"), ...cmpIdx.rows.map(r => [r.week, r.a, r.ta, r.ra, r.sa, r.b, r.tb, r.rb, r.sb, r.res, r.dt].join("\t"))].join("\n");
     return;
   }
   const { arr } = cmpRows(c.data);
