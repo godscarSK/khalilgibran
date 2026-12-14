@@ -344,3 +344,10 @@ Qué tener en cuenta:
 - Lesionados: última prioridad; no cuentan para los objetivos y solo juegan para completar los 11 si no queda nadie más.
 - Suspendidos (tarjeta roja): no juegan el próximo partido oficial marcado (sí los siguientes y los amistosos).
 - Si no alcanza para todos, los titulares de más edad son los que pueden quedar bajo el mínimo (edad tomada de los datos del plantel; si falta, se supone 30). La tabla muestra + (lesionado), R (suspendido) y la edad.
+
+## v58 — AUTO: reparto por minutos y resumen de porcentajes
+- El algoritmo primero calcula cuántos minutos necesita cada entrenable/titular (según Oficial 93/90 o Amistoso 70/90 por minuto) para llegar a ENT ≥96 % / titular ≥90 %, y reparte esos minutos por posición, no partidos completos: varios jugadores pueden compartir un mismo puesto (cambios, máx. 5 por partido, hasta 3 jugadores por puesto).
+- Prioridad: entrenables, luego titulares (más jóvenes primero). Quien no podrá completar en los partidos posteriores juega ahora lo mínimo necesario.
+- Formación: 4-4-2 salvo que los minutos necesarios de una posición no quepan; entonces se mueve un puesto (límites 1/5/5/3).
+- Corner Tactic: los EXT solo ocupan los puestos que sobran una vez cubiertos los minutos necesarios.
+- La ventana AUTO muestra un "Resumen de porcentajes" (minutos, porcentaje y ✓/✗) para entrenables y titulares tras "Calcular".

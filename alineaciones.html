@@ -229,6 +229,7 @@ dialog.dlg {
 .autot input[type=number] { width: 5rem; min-height: 30px; } .autot select { min-height: 30px; }
 .autowrap { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 10px; }
 .autowrap thead th { position: sticky; top: 0; background: var(--panel); }
+.asumt { margin: 8px 0; } .asumt summary { cursor: pointer; font-weight: 600; } .asumt tr.no td { color: #e5534b; } .asumt tr.ok td:last-child { color: #3fb950; }
 .awarn { display: inline-block; min-width: 1.2em; text-align: center; font-weight: 900; color: #fff; background: #d62828; border-radius: 50%; cursor: help; }
 .autoout h3 { margin: 10px 0 4px; font-size: 1rem; } .autoout h3 small { font-weight: 400; color: var(--muted); }
 .asum.good { color: #1a8f45; } .asum.bad { color: #d62828; }
@@ -1329,56 +1330,99 @@ function autoPlan(pls, games) {
   const firstOff = games.findIndex(h => h.on && h.k !== "A");   // próximo partido oficial: ahí no juegan los suspendidos
   const S = {}; pls.forEach(p => { S[p.pid] = { base: 0, used: 0 }; });
   const plans = [], notes = [];
+  const MINC = { GK: 1, DEF: 3, MID: 3, ATT: 1 }, BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
+  const wOf = h => h.k === "A" ? 70 / 90 : 93 / 90;
   games.forEach((g, gi) => {
     if (!g.on) { plans.push(null); return; }
     const susp = p => p.susp && gi === firstOff;
-    const w = g.k === "A" ? 70 / 90 : 93 / 90;
-    const used = new Set(), slots = [], cnt = { GK: 0, DEF: 0, MID: 0, ATT: 0 }, tb = {};
+    const w = wOf(g), later = games.slice(gi + 1).filter(h => h.on), R = 1 + later.length;
+    const wAvg = [g, ...later].reduce((a, h) => a + wOf(h), 0) / R;
+    const tb = {}, used = new Set(), slots = [];
     const base = p => S[p.pid].base + (tb[p.pid] || 0);
-    const need = p => !p.inj && !susp(p) && autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - base(p)) : 0;
+    const needAll = p => !p.inj && autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - base(p)) : 0;
+    const need = p => susp(p) ? 0 : needAll(p);
     const avail = p => !used.has(p.pid) && !susp(p);
-    const old = (a, b) => (a.age ?? 30) - (b.age ?? 30);   // los más jóvenes primero: si no alcanza, los titulares más viejos quedan bajo el mínimo
     const byNeed = (a, b) => need(b) - need(a) || S[a.pid].used - S[b.pid].used;
+    const byAge = (a, b) => (a.age ?? 30) - (b.age ?? 30) || byNeed(a, b);   // si no alcanza para todos, los titulares más viejos quedan bajo el mínimo
     const byUsed = (a, b) => S[a.pid].used - S[b.pid].used;
-    const allMet = () => pls.every(p => need(p) === 0);
-    const BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
-    const canPos = (pos, lim) => cnt[pos] < lim[pos] && slots.length < 11;
-    const defPos = lim => { let best = null, bd = -99; for (const pos of SLOT_POS_OPTS) { if (cnt[pos] >= lim[pos]) continue; const d = BASE_POS.filter(x => x === pos).length - cnt[pos]; if (d > bd) { bd = d; best = pos; } } return best; };
-    const put = (p, pos) => { const sl = { pos, es: [{ p, m: 90 }] }; slots.push(sl); cnt[pos]++; used.add(p.pid); if (autoOk(p, pos)) tb[p.pid] = (tb[p.pid] || 0) + 90 * w; return sl; };
-    // ENT y titulares: la posición asignada es obligatoria
-    const start = (p, lim) => { if (!avail(p) || !canPos(p.pos, lim)) return false; put(p, p.pos); return true; };
-    // EXT: cualquier posición libre
-    const ext = (p, lim) => { if (!avail(p) || slots.length >= 11) return null; const pos = defPos(lim); return pos ? put(p, pos) : null; };
-    const ents = () => pls.filter(p => p.ent && !p.inj).sort(byNeed), tits = () => pls.filter(p => !p.ent && p.tit && !p.inj).sort((a, b) => old(a, b) || byNeed(a, b)), xtra = () => pls.filter(p => !p.ent && !p.tit && !p.inj).sort(byUsed);
-    const subs = () => slots.reduce((a, s) => a + s.es.length - 1, 0);
-    // cada grupo se aplica primero con la formación 4-4-2 y luego con los máximos (1 GK, 5 DEF, 5 MED, 3 DEL)
-    const run = groups => groups.forEach(st => [BASEC, POS_MAX].forEach(lim => st(lim)));
-    const entN = lim => ents().forEach(p => { if (need(p) > 0) start(p, lim); }), titN = lim => tits().forEach(p => { if (need(p) > 0) start(p, lim); });
-    const entA = lim => ents().forEach(p => start(p, lim)), titA = lim => tits().forEach(p => start(p, lim));
-    const extG = lim => { if (allMet()) xtra().forEach(p => ext(p, lim)); }, extA = lim => xtra().forEach(p => ext(p, lim));
-    // siempre hay un portero: se reserva primero el GK (ENT o titular) que más lo necesita
-    { const gk = pls.filter(p => (p.ent || p.tit) && !p.inj && avail(p) && p.pos === "GK").sort(byNeed)[0]; if (gk) put(gk, "GK"); else { const x = xtra()[0]; if (x) put(x, "GK"); } }
-    if (g.mode === "CT") {                       // 7 ENT + 4 EXT (puestos 2 a 5)
-      let ne = 0, nx = 0;
-      run([entN, titN,
-           lim => { for (const p of ents()) { if (ne + slots.filter(q => q.es[0].p.ent).length >= 7) break; start(p, lim); } },
-           lim => { if (!allMet()) return; for (const p of xtra()) { if (nx >= 4) break; const sl = ext(p, lim); if (sl) { sl.ex = true; nx++; } } },
-           entA, titA, extA]);
-    } else if (g.mode === "E") run([entN, entA, titN, titA, extG, extA]);
-    else if (g.mode === "X") run([entN, titN, extG, entA, titA, extA]);
-    else run([entN, titN, entA, titA, extG, extA]);
-    // último recurso: si aún faltan puestos, cualquier jugador libre (se avisa)
-    if (slots.length < 11) { const before = slots.length; run([lim => pls.slice().sort((a, b) => (a.inj ? 1 : 0) - (b.inj ? 1 : 0) || byUsed(a, b)).forEach(p => { if (avail(p) && slots.length < 11) { const pos = defPos(lim); if (pos) put(p, pos); } })]); if (slots.length > before) notes.push(`${g.name}: se completaron ${slots.length - before} puesto(s) con jugadores fuera de su orden o lesionados`); }
-    // quienes siguen necesitando porcentaje y no tienen puesto entran unos minutos al inicio y los releva otro de su misma posición (máx. 5 cambios)
-    if (g.mode !== "CT") for (const p of pls.filter(q => (q.ent || q.tit) && avail(q) && need(q) > 0).sort((a, b) => (b.ent ? 1 : 0) - (a.ent ? 1 : 0) || (a.ent ? byNeed(a, b) : old(a, b) || byNeed(a, b)))) {
-      if (subs() >= 5) { notes.push(`${g.name}: se llegó al máximo de 5 cambios`); break; }
-      const sl = slots.filter(s => s.pos === p.pos && s.es.length === 1 && !(s.es[0].p.ent && need(s.es[0].p) > 0) && need(s.es[0].p) < need(p)).sort((a, b) => need(a.es[0].p) - need(b.es[0].p))[0];
-      if (!sl) { notes.push(`${g.name}: ${p.name} no tiene un puesto de ${p.pos} disponible`); continue; }
-      const m = Math.max(5, Math.min(AUTO_STINT, Math.ceil(need(p) / w)));
-      const o = sl.es[0].p; if (autoOk(o, sl.pos)) tb[o.pid] -= m * w;
-      if (autoOk(p, sl.pos)) tb[p.pid] = (tb[p.pid] || 0) + m * w;
-      sl.es.unshift({ p, m }); sl.es[1].m = 90 - m; used.add(p.pid);
+    const ents = () => pls.filter(p => p.ent && !p.inj).sort(byNeed), tits = () => pls.filter(p => !p.ent && p.tit && !p.inj).sort(byAge), xtra = () => pls.filter(p => !p.ent && !p.tit && !p.inj).sort(byUsed);
+    const subs = () => slots.reduce((a, s) => a + Math.max(0, s.es.length - 1), 0);
+    // 1) minutos que necesita cada entrenable/titular por posición en lo que queda de semana
+    const Dm = {}; SLOT_POS_OPTS.forEach(q => { Dm[q] = 0; });
+    pls.forEach(p => { if (p.ent || p.tit) Dm[p.pos] += Math.ceil(needAll(p) / wAvg); });
+    // 2) formación: 4-4-2 y solo se cambia si los minutos necesarios no caben en los puestos de una posición
+    const counts = { ...BASEC }, cap = q => counts[q] * 90 * R;
+    for (let it = 0; it < 8; it++) {
+      const def = SLOT_POS_OPTS.filter(q => Dm[q] > cap(q) && counts[q] < POS_MAX[q]).sort((x, y) => (Dm[y] - cap(y)) - (Dm[x] - cap(x)))[0];
+      if (!def) break;
+      if (SLOT_POS_OPTS.reduce((a, q) => a + counts[q], 0) < 11) { counts[def]++; continue; }
+      const don = SLOT_POS_OPTS.filter(q => q !== def && counts[q] > MINC[q] && (counts[q] - 1) * 90 * R >= Dm[q]).sort((x, y) => (cap(y) - Dm[y]) - (cap(x) - Dm[x]))[0];
+      if (!don) break;
+      counts[don]--; counts[def]++;
     }
+    SLOT_POS_OPTS.forEach(q => { for (let i = 0; i < counts[q]; i++) slots.push({ pos: q, es: [], left: 90, ex: false }); });
+    // Corner Tactic: hasta 4 puestos para EXT, solo de los que sobran (los demás ya cumplen su mínimo con los puestos restantes)
+    if (g.mode === "CT") {
+      const e = { DEF: 0, MID: 0, ATT: 0 }; let ne = Math.min(4, xtra().length);
+      while (ne > 0) {
+        const q = ["DEF", "MID", "ATT"].filter(x => (counts[x] - e[x] - 1) * 90 * R >= Dm[x] && counts[x] - e[x] > 0).sort((x, y) => ((counts[y] - e[y]) * 90 * R - Dm[y]) - ((counts[x] - e[x]) * 90 * R - Dm[x]))[0];
+        if (!q) break;
+        slots.filter(sl => sl.pos === q && !sl.ex)[0].ex = true; e[q]++; ne--;
+      }
+      if (slots.filter(sl => sl.ex).length < 4) notes.push(`${g.name}: Corner Tactic con ${slots.filter(sl => sl.ex).length} EXT (los demás puestos se necesitan para cumplir el entrenamiento)`);
+    }
+    // 3) reparto de minutos: primero los entrenables, luego los titulares (más jóvenes primero)
+    const place = (p, sl, m) => { sl.es.push({ p, m }); sl.left -= m; used.add(p.pid); if (autoOk(p, sl.pos)) tb[p.pid] = (tb[p.pid] || 0) + m * w; };
+    const canAdd = sl => sl.es.length === 0 || (sl.es.length < 3 && subs() < 5);
+    const pack = p => {
+      const want = Math.min(90, Math.max(5, Math.ceil(need(p) / w)));
+      const cand = slots.filter(sl => !sl.ex && sl.pos === p.pos && sl.left >= 5 && canAdd(sl));
+      if (!cand.length) return false;
+      const fit = cand.filter(sl => sl.left >= want).sort((x, y) => x.left - y.left)[0] || cand.sort((x, y) => y.left - x.left)[0];
+      place(p, fit, Math.min(want, fit.left)); return true;
+    };
+    const fut = later.reduce((a, h) => a + 90 * wOf(h), 0);   // base que aún podrán sumar en los partidos que quedan (90′ cada uno)
+    const unplaced = [], order = [...ents().filter(p => need(p) > 0), ...tits().filter(p => need(p) > 0)];
+    // 3a) minutos mínimos de hoy: lo que no podrán conseguir en los partidos posteriores
+    order.slice().sort((a, b) => (b.ent ? 1 : 0) - (a.ent ? 1 : 0) || (need(b) - fut) - (need(a) - fut)).forEach(p => {
+      const must = Math.ceil((need(p) - fut) / w); if (must <= 0 || !avail(p)) return;
+      const cand = slots.filter(sl => !sl.ex && sl.pos === p.pos && sl.left >= Math.min(must, 90) && canAdd(sl)).sort((x, y) => x.left - y.left)[0]
+        || slots.filter(sl => !sl.ex && sl.pos === p.pos && sl.left >= 5 && canAdd(sl)).sort((x, y) => y.left - x.left)[0];
+      if (cand) place(p, cand, Math.min(Math.min(90, must), cand.left));
+    });
+    // 3b) resto de minutos: hasta completar lo que cada uno necesita, entrenables primero
+    order.forEach(p => {
+      if (!avail(p)) {   // ya tiene minutos mínimos: se amplían si queda tiempo en su puesto
+        const sl = slots.find(x => x.es.some(e => e.p === p)); if (!sl || need(p) <= 0) return;
+        const e = sl.es.find(x => x.p === p), add = Math.min(sl.left, 90 - e.m, Math.ceil(need(p) / w)); if (add > 0) { e.m += add; sl.left -= add; if (autoOk(p, sl.pos)) tb[p.pid] = (tb[p.pid] || 0) + add * w; }
+        return;
+      }
+      if (!pack(p)) unplaced.push(p);
+    });
+    // 4) EXT de Corner Tactic (solo en los puestos que sobran)
+    slots.filter(sl => sl.ex).forEach(sl => { const x = xtra().find(avail); if (x) { sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); } else sl.ex = false; });
+    // 5) minutos que sobran en un puesto: otro jugador de esa posición (ENT, luego titulares) o, si no hay, se alargan los minutos del último
+    const spare = sl => [...ents(), ...tits()].find(p => avail(p) && p.pos === sl.pos && need(p) === 0);
+    slots.filter(sl => !sl.ex).forEach(sl => {
+      if (sl.left <= 0) return;
+      if (sl.es.length === 0) { const p = spare(sl); if (p) place(p, sl, 90); return; }
+      if (sl.left >= 10 && canAdd(sl)) { const p = spare(sl); if (p) { place(p, sl, sl.left); return; } }
+    });
+    // puestos vacíos: se reasignan a una posición con jugadores sin puesto; si no hay, EXT; en último caso cualquiera
+    let left = unplaced.filter(p => avail(p));
+    slots.filter(sl => !sl.ex && sl.es.length === 0).forEach(sl => {
+      const cnt = q => slots.filter(x => x.pos === q).length;
+      const p = left.find(x => cnt(x.pos) < POS_MAX[x.pos] && (x.pos !== "GK" || cnt("GK") < 1));
+      if (p) { sl.pos = p.pos; place(p, sl, Math.min(90, Math.max(5, Math.ceil(need(p) / w)))); left = left.filter(x => x !== p); if (sl.left > 0) { const q = spare(sl); if (q && sl.left >= 10 && canAdd(sl)) place(q, sl, sl.left); } return; }
+      const x = xtra().find(avail);
+      if (x) { const hasNeed = pls.some(q => need(q) > 0 && !used.has(q.pid)); sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); if (hasNeed) notes.push(`${g.name}: se usó EXT pero hay jugadores que no completan su porcentaje`); return; }
+      const y = pls.filter(q => avail(q) && !q.inj).sort(byUsed)[0] || pls.filter(q => avail(q)).sort(byUsed)[0];
+      if (y) { sl.es.push({ p: y, m: 90 }); sl.left = 0; used.add(y.pid); notes.push(`${g.name}: ${y.name} juega fuera de su orden o lesionado para completar los 11`); }
+    });
+    // cada puesto suma 90′: lo que quede sin repartir se suma al primero
+    slots.forEach(sl => { if (!sl.es.length) return; const sum = sl.es.reduce((a, e) => a + e.m, 0); if (sum !== 90) { sl.es[0].m += 90 - sum; if (autoOk(sl.es[0].p, sl.pos)) tb[sl.es[0].p.pid] = (tb[sl.es[0].p.pid] || 0) + (90 - sum) * w; } });
+    slots.forEach(sl => { if (sl.es.length === 2) sl.es[1].m = 90 - sl.es[0].m; });
+    for (let i = slots.length - 1; i >= 0; i--) if (!slots[i].es.length) slots.splice(i, 1);
     // numeración de puestos: cada posición toma primero los números de la formación base; las demás, los que queden libres
     const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
     if (g.mode === "CT") slots.filter(s => s.ex).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });   // Corner Tactic: puestos 2 a 5 para los EXT
@@ -1410,7 +1454,10 @@ function autoRun() {
     const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
     return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
-  $("#autoOut").innerHTML = `<h3 class="asum ${bad.length ? "bad" : "good"}">${bad.length ? `No todos alcanzan el porcentaje exigido (${bad.length})` : "Todos los jugadores con objetivo lo alcanzan"}</h3>`
+  const tot = {}; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
+  const sumRows = ev.slice().sort((a, b) => (b.p.ent ? 1 : 0) - (a.p.ent ? 1 : 0) || a.p.name.localeCompare(b.p.name, "es")).map(r => `<tr class="${r.pct < r.req - 1e-9 ? "no" : "ok"}"><td class="l">${esc(r.p.name)}</td><td>${r.p.ent ? "ENT" : "Titular"}</td><td>${r.p.pos}</td><td>${tot[r.p.pid] || 0}′</td><td>${autoFmt.format(r.pct)} %</td><td>${r.req} %</td><td>${r.pct < r.req - 1e-9 ? "✗" : "✓"}</td></tr>`).join("");
+  const sumTable = sumRows ? `<details class="asumt" open><summary>Resumen de porcentajes</summary><table class="autot"><thead><tr><th class="l">Jugador</th><th>Tipo</th><th>Orden</th><th>Minutos</th><th>Porcentaje</th><th>Exige</th><th></th></tr></thead><tbody>${sumRows}</tbody></table></details>` : "";
+  $("#autoOut").innerHTML = sumTable + `<h3 class="asum ${bad.length ? "bad" : "good"}">${bad.length ? `No todos alcanzan el porcentaje exigido (${bad.length})` : "Todos los jugadores con objetivo lo alcanzan"}</h3>`
     + (bad.length ? `<ul class="abad">${bad.map(r => `<li><b>${esc(r.p.name)}</b> (${r.p.ent ? "ENT" : r.p.mark || "titular"}): ${autoFmt.format(r.pct)} % — exige ${r.req} %${autoWarn(r.p) ? ` · <span class="warn">${esc(autoWarn(r.p))}</span>` : ""}</li>`).join("")}</ul>` : "")
     + (notes.length ? `<ul class="anote">${[...new Set(notes)].map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "")
     + `<div class="aplans">${lines || "<p>No hay partidos marcados.</p>"}</div>`;
