@@ -337,3 +337,10 @@ Qué tener en cuenta:
 - La posición asignada a cada ENT/titular es obligatoria (nunca se les cambia de orden; solo los EXT cambian de posición). Siempre se reserva un portero.
 - Prioridad: primero los ENT que aún necesitan porcentaje, luego titulares que lo necesitan, después el resto de ENT/titulares; los EXT solo entran cuando todos los demás ya cumplieron (o como último recurso para completar 11, con aviso).
 - Las selecciones de AUTO (posición, titular, partidos incluidos, prioridad) se guardan en el navegador (localStorage `equipo:auto`).
+
+## v57 — AUTO: lesionados, suspendidos, edad y formaciones
+- Corner Tactic también respeta la regla de EXT: solo se usan los 4 EXT (puestos 2–5) si todos los ENT/titulares ya cumplieron su mínimo.
+- Formación: se parte del 4-4-2 y se usan otras (máx. 5 DEF, 5 MED, 3 DEL, 1 POR) solo si hace falta para dar puesto a quien necesita porcentaje.
+- Lesionados: última prioridad; no cuentan para los objetivos y solo juegan para completar los 11 si no queda nadie más.
+- Suspendidos (tarjeta roja): no juegan el próximo partido oficial marcado (sí los siguientes y los amistosos).
+- Si no alcanza para todos, los titulares de más edad son los que pueden quedar bajo el mínimo (edad tomada de los datos del plantel; si falta, se supone 30). La tabla muestra + (lesionado), R (suspendido) y la edad.

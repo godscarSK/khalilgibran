@@ -703,6 +703,7 @@ function makePlayer(row, api) {
     injury: i ? (num(i.injury && i.injury.daysRemaining) > 0 ? num(i.injury.daysRemaining) : 0) : 0,
     red: i ? (num(i.stats && i.stats.cards && i.stats.cards.red) > 0 ? 1 : 0) : 0,
     form: i ? num(i.skills && i.skills.form) : null,
+    age: i ? num(num(i.age) !== null ? i.age : deepFind(i, /^age$/i)) : null,
     sk: i ? pickSkills(findSkillsSource(i)) : null
   };
 }
@@ -1308,7 +1309,7 @@ function autoPlayers() {
     }
     const min = saved.min !== undefined && saved.min !== "" && Number.isFinite(Number(saved.min)) ? Math.max(0, Number(saved.min)) : AUTO_DEFMIN;
     const tit = typeof saved.tit === "boolean" ? saved.tit : SLOT_POS_OPTS.includes(mark);
-    return { pid: p.pid, name: p.label, mark, ent, pos, min, tit };
+    return { pid: p.pid, name: p.label, mark, ent, pos, min, tit, inj: p.injury > 0, susp: !!p.red, age: Number.isFinite(p.age) ? p.age : null };
   }).sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 // ¿Los minutos de este jugador en esa posición cuentan para su porcentaje?
@@ -1316,22 +1317,27 @@ const autoOk = (pl, pos) => {
   if (pl.ent) { const c = autoCode(pl.pid); return c === undefined ? !!trn[pos] : trn[pos] === c; }
   return SLOT_POS_OPTS.includes(pl.mark) ? pos === pl.mark : true;
 };
-const autoTarget = pl => pl.ent ? AUTO_TGT_ENT : pl.tit ? AUTO_TGT_TIT : 0;
-function autoWarn(pl) {
+const autoTarget = pl => pl.inj ? 0 : pl.ent ? AUTO_TGT_ENT : pl.tit ? AUTO_TGT_TIT : 0;
+function autoWarn(pl, tbl) {
+  if (!tbl && pl.inj) return "Lesionado: solo juega si todos los demás cumplen su mínimo";
+  if (!tbl && pl.susp) return "Suspendido: no juega el próximo partido oficial";
   if (pl.ent) { const c = autoCode(pl.pid); if (c === undefined) return trn[pl.pos] ? "" : `La posición ${pl.pos} no tiene entrenamiento asignado esta semana`; return trn[pl.pos] === c ? "" : `La posición ${pl.pos} entrena ${trn[pl.pos] || "nada"} y el plan del jugador es ${c}`; }
   return SLOT_POS_OPTS.includes(pl.mark) && pl.pos !== pl.mark ? `Está marcado ${pl.mark}: en ${pl.pos} sus minutos no cuentan para Formación` : "";
 }
 
 function autoPlan(pls, games) {
+  const firstOff = games.findIndex(h => h.on && h.k !== "A");   // próximo partido oficial: ahí no juegan los suspendidos
   const S = {}; pls.forEach(p => { S[p.pid] = { base: 0, used: 0 }; });
   const plans = [], notes = [];
-  games.forEach(g => {
+  games.forEach((g, gi) => {
     if (!g.on) { plans.push(null); return; }
+    const susp = p => p.susp && gi === firstOff;
     const w = g.k === "A" ? 70 / 90 : 93 / 90;
     const used = new Set(), slots = [], cnt = { GK: 0, DEF: 0, MID: 0, ATT: 0 }, tb = {};
     const base = p => S[p.pid].base + (tb[p.pid] || 0);
-    const need = p => autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - base(p)) : 0;
-    const avail = p => !used.has(p.pid);
+    const need = p => !p.inj && !susp(p) && autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - base(p)) : 0;
+    const avail = p => !used.has(p.pid) && !susp(p);
+    const old = (a, b) => (a.age ?? 30) - (b.age ?? 30);   // los más jóvenes primero: si no alcanza, los titulares más viejos quedan bajo el mínimo
     const byNeed = (a, b) => need(b) - need(a) || S[a.pid].used - S[b.pid].used;
     const byUsed = (a, b) => S[a.pid].used - S[b.pid].used;
     const allMet = () => pls.every(p => need(p) === 0);
@@ -1343,7 +1349,7 @@ function autoPlan(pls, games) {
     const start = (p, lim) => { if (!avail(p) || !canPos(p.pos, lim)) return false; put(p, p.pos); return true; };
     // EXT: cualquier posición libre
     const ext = (p, lim) => { if (!avail(p) || slots.length >= 11) return null; const pos = defPos(lim); return pos ? put(p, pos) : null; };
-    const ents = () => pls.filter(p => p.ent).sort(byNeed), tits = () => pls.filter(p => !p.ent && p.tit).sort(byNeed), xtra = () => pls.filter(p => !p.ent && !p.tit).sort(byUsed);
+    const ents = () => pls.filter(p => p.ent && !p.inj).sort(byNeed), tits = () => pls.filter(p => !p.ent && p.tit && !p.inj).sort((a, b) => old(a, b) || byNeed(a, b)), xtra = () => pls.filter(p => !p.ent && !p.tit && !p.inj).sort(byUsed);
     const subs = () => slots.reduce((a, s) => a + s.es.length - 1, 0);
     // cada grupo se aplica primero con la formación 4-4-2 y luego con los máximos (1 GK, 5 DEF, 5 MED, 3 DEL)
     const run = groups => groups.forEach(st => [BASEC, POS_MAX].forEach(lim => st(lim)));
@@ -1351,19 +1357,20 @@ function autoPlan(pls, games) {
     const entA = lim => ents().forEach(p => start(p, lim)), titA = lim => tits().forEach(p => start(p, lim));
     const extG = lim => { if (allMet()) xtra().forEach(p => ext(p, lim)); }, extA = lim => xtra().forEach(p => ext(p, lim));
     // siempre hay un portero: se reserva primero el GK (ENT o titular) que más lo necesita
-    { const gk = pls.filter(p => (p.ent || p.tit) && p.pos === "GK").sort(byNeed)[0]; if (gk) put(gk, "GK"); else { const x = xtra()[0]; if (x) put(x, "GK"); } }
+    { const gk = pls.filter(p => (p.ent || p.tit) && !p.inj && avail(p) && p.pos === "GK").sort(byNeed)[0]; if (gk) put(gk, "GK"); else { const x = xtra()[0]; if (x) put(x, "GK"); } }
     if (g.mode === "CT") {                       // 7 ENT + 4 EXT (puestos 2 a 5)
       let ne = 0, nx = 0;
-      run([lim => { for (const p of ents()) { if (ne >= 7) break; if (start(p, lim)) ne++; } },
-           lim => { for (const p of xtra()) { if (nx >= 4) break; const sl = ext(p, lim); if (sl) { sl.ex = true; nx++; } } },
-           titN, entA, titA, extA]);
+      run([entN, titN,
+           lim => { for (const p of ents()) { if (ne + slots.filter(q => q.es[0].p.ent).length >= 7) break; start(p, lim); } },
+           lim => { if (!allMet()) return; for (const p of xtra()) { if (nx >= 4) break; const sl = ext(p, lim); if (sl) { sl.ex = true; nx++; } } },
+           entA, titA, extA]);
     } else if (g.mode === "E") run([entN, entA, titN, titA, extG, extA]);
     else if (g.mode === "X") run([entN, titN, extG, entA, titA, extA]);
     else run([entN, titN, entA, titA, extG, extA]);
     // último recurso: si aún faltan puestos, cualquier jugador libre (se avisa)
-    if (slots.length < 11) { const before = slots.length; run([lim => pls.slice().sort(byUsed).forEach(p => { if (avail(p) && slots.length < 11) { const pos = defPos(lim); if (pos) put(p, pos); } })]); if (slots.length > before) notes.push(`${g.name}: se completaron ${slots.length - before} puesto(s) con jugadores fuera de su orden`); }
+    if (slots.length < 11) { const before = slots.length; run([lim => pls.slice().sort((a, b) => (a.inj ? 1 : 0) - (b.inj ? 1 : 0) || byUsed(a, b)).forEach(p => { if (avail(p) && slots.length < 11) { const pos = defPos(lim); if (pos) put(p, pos); } })]); if (slots.length > before) notes.push(`${g.name}: se completaron ${slots.length - before} puesto(s) con jugadores fuera de su orden o lesionados`); }
     // quienes siguen necesitando porcentaje y no tienen puesto entran unos minutos al inicio y los releva otro de su misma posición (máx. 5 cambios)
-    if (g.mode !== "CT") for (const p of pls.filter(q => (q.ent || q.tit) && avail(q) && need(q) > 0).sort(byNeed)) {
+    if (g.mode !== "CT") for (const p of pls.filter(q => (q.ent || q.tit) && avail(q) && need(q) > 0).sort((a, b) => (b.ent ? 1 : 0) - (a.ent ? 1 : 0) || (a.ent ? byNeed(a, b) : old(a, b) || byNeed(a, b)))) {
       if (subs() >= 5) { notes.push(`${g.name}: se llegó al máximo de 5 cambios`); break; }
       const sl = slots.filter(s => s.pos === p.pos && s.es.length === 1 && !(s.es[0].p.ent && need(s.es[0].p) > 0) && need(s.es[0].p) < need(p)).sort((a, b) => need(a.es[0].p) - need(b.es[0].p))[0];
       if (!sl) { notes.push(`${g.name}: ${p.name} no tiene un puesto de ${p.pos} disponible`); continue; }
@@ -1412,7 +1419,7 @@ function autoRun() {
 function renderAuto() {
   const pls = autoPlayers();
   $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td></tr>`; }).join("");
-  $("#autoRows").innerHTML = pls.map(p => { const w = autoWarn(p); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="number" min="0" max="999" step="1" value="${p.min}" data-ap="min"></td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
+  $("#autoRows").innerHTML = pls.map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="number" min="0" max="999" step="1" value="${p.min}" data-ap="min"></td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
   $("#autoUndo").hidden = !localStorage.getItem(AUTO_UNDO);
 }
 function autoOpen() {
