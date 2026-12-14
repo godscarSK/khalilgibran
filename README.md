@@ -331,3 +331,9 @@ Qué tener en cuenta:
 - Botón **AUTO** (barra superior): abre una tabla de jugadores (Marca, Posición con "!" si no coincide con el entrenamiento de la semana, Minutos de la semana —por defecto 360—, Titular) y un panel con los partidos de la semana (incluir, Tipo, Prioridad: Titulares / Entrenables / Extras / Ninguno / Corner Tactic).
 - **Calcular** muestra una vista previa por partido (4-4-2, máx. 1 POR, 5 DEF, 5 MED, 3 DEL, máx. 5 cambios, ENT no titulares 22′ si hacen falta) y un informe de quién no alcanza ENT ≥96 % Avanzado / titulares ≥90 % Formación. **Aplicar** guarda las alineaciones (luego "Guardar Datos"); **Deshacer** restaura las anteriores.
 - Corner Tactic: EXT en los puestos 2–5, resto ENT. Algoritmo voraz de mejor esfuerzo.
+
+## v56 — AUTO: algoritmo reajustado
+- Se ignoran los minutos (la columna queda informativa). Lo único que importa es alcanzar ENT ≥96 % Avanzado y titulares ≥90 % Formación.
+- La posición asignada a cada ENT/titular es obligatoria (nunca se les cambia de orden; solo los EXT cambian de posición). Siempre se reserva un portero.
+- Prioridad: primero los ENT que aún necesitan porcentaje, luego titulares que lo necesitan, después el resto de ENT/titulares; los EXT solo entran cuando todos los demás ya cumplieron (o como último recurso para completar 11, con aviso).
+- Las selecciones de AUTO (posición, titular, partidos incluidos, prioridad) se guardan en el navegador (localStorage `equipo:auto`).

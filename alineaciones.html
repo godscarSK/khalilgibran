@@ -525,7 +525,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <h2 id="autoTitle">AUTO — alineaciones de la semana</h2>
   <p class="hint">Indica qué partidos se juegan y la prioridad de cada uno; ajusta la posición, los minutos de la semana y si puede ser titular. Después pulsa «Calcular»: verás la sugerencia y solo se aplica si pulsas «Aplicar».</p>
   <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th></tr></thead><tbody id="autoGames"></tbody></table>
-  <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th title="Minutos totales que quieres que juegue en la semana (tope)">Minutos semana</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
+  <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th title="Por ahora el algoritmo ignora los minutos">Minutos (no se usa)</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
   <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoApply" type="button" disabled>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
 </dialog>
@@ -1328,50 +1328,50 @@ function autoPlan(pls, games) {
   games.forEach(g => {
     if (!g.on) { plans.push(null); return; }
     const w = g.k === "A" ? 70 / 90 : 93 / 90;
-    const used = new Set(), slots = [], cnt = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
-    const rem = p => p.min - S[p.pid].used;
-    const need = p => autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - S[p.pid].base) : 0;
-    const avail = p => !used.has(p.pid) && rem(p) >= 20;
+    const used = new Set(), slots = [], cnt = { GK: 0, DEF: 0, MID: 0, ATT: 0 }, tb = {};
+    const base = p => S[p.pid].base + (tb[p.pid] || 0);
+    const need = p => autoOk(p, p.pos) ? Math.max(0, autoTarget(p) - base(p)) : 0;
+    const avail = p => !used.has(p.pid);
     const byNeed = (a, b) => need(b) - need(a) || S[a.pid].used - S[b.pid].used;
     const byUsed = (a, b) => S[a.pid].used - S[b.pid].used;
+    const allMet = () => pls.every(p => need(p) === 0);
     const BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
     const canPos = (pos, lim) => cnt[pos] < lim[pos] && slots.length < 11;
     const defPos = lim => { let best = null, bd = -99; for (const pos of SLOT_POS_OPTS) { if (cnt[pos] >= lim[pos]) continue; const d = BASE_POS.filter(x => x === pos).length - cnt[pos]; if (d > bd) { bd = d; best = pos; } } return best; };
-    const put = (p, pos) => { slots.push({ pos, es: [{ p, m: Math.min(90, rem(p)) }] }); cnt[pos]++; used.add(p.pid); };
+    const put = (p, pos) => { const sl = { pos, es: [{ p, m: 90 }] }; slots.push(sl); cnt[pos]++; used.add(p.pid); if (autoOk(p, pos)) tb[p.pid] = (tb[p.pid] || 0) + 90 * w; return sl; };
+    // ENT y titulares: la posición asignada es obligatoria
     const start = (p, lim) => { if (!avail(p) || !canPos(p.pos, lim)) return false; put(p, p.pos); return true; };
-    const fill = (p, lim) => { if (!avail(p) || slots.length >= 11) return false; const pos = (p.ent || p.tit) && canPos(p.pos, lim) ? p.pos : defPos(lim); if (!pos) return false; put(p, pos); return true; };
-    const startFill = (p, lim) => start(p, lim) || fill(p, lim);
-    const ents = () => pls.filter(p => p.ent).sort(byNeed), tits = () => pls.filter(p => p.tit).sort(byNeed), xtra = () => pls.filter(p => !p.ent && !p.tit).sort(byUsed);
+    // EXT: cualquier posición libre
+    const ext = (p, lim) => { if (!avail(p) || slots.length >= 11) return null; const pos = defPos(lim); return pos ? put(p, pos) : null; };
+    const ents = () => pls.filter(p => p.ent).sort(byNeed), tits = () => pls.filter(p => !p.ent && p.tit).sort(byNeed), xtra = () => pls.filter(p => !p.ent && !p.tit).sort(byUsed);
     const subs = () => slots.reduce((a, s) => a + s.es.length - 1, 0);
-    // primero se arma la formación 4-4-2 y solo después se permiten los máximos (1 GK, 5 DEF, 5 MID, 3 ATT) para no dejar a nadie sin posición
-    const run = steps => { for (const lim of [BASEC, POS_MAX]) steps.forEach(st => st(lim)); };
-    const each = (list, fn) => lim => list().forEach(p => fn(p, lim));
+    // cada grupo se aplica primero con la formación 4-4-2 y luego con los máximos (1 GK, 5 DEF, 5 MED, 3 DEL)
+    const run = groups => groups.forEach(st => [BASEC, POS_MAX].forEach(lim => st(lim)));
+    const entN = lim => ents().forEach(p => { if (need(p) > 0) start(p, lim); }), titN = lim => tits().forEach(p => { if (need(p) > 0) start(p, lim); });
+    const entA = lim => ents().forEach(p => start(p, lim)), titA = lim => tits().forEach(p => start(p, lim));
+    const extG = lim => { if (allMet()) xtra().forEach(p => ext(p, lim)); }, extA = lim => xtra().forEach(p => ext(p, lim));
+    // siempre hay un portero: se reserva primero el GK (ENT o titular) que más lo necesita
+    { const gk = pls.filter(p => (p.ent || p.tit) && p.pos === "GK").sort(byNeed)[0]; if (gk) put(gk, "GK"); else { const x = xtra()[0]; if (x) put(x, "GK"); } }
     if (g.mode === "CT") {                       // 7 ENT + 4 EXT (puestos 2 a 5)
       let ne = 0, nx = 0;
       run([lim => { for (const p of ents()) { if (ne >= 7) break; if (start(p, lim)) ne++; } },
-           lim => { for (const p of xtra()) { if (nx >= 4) break; if (fill(p, lim)) { slots[slots.length - 1].ex = true; nx++; } } },
-           each(ents, fill), each(tits, fill), each(xtra, fill)]);
-    } else if (g.mode === "E") run([each(ents, start), each(xtra, fill), each(tits, startFill), each(ents, fill)]);
-    else if (g.mode === "X") run([each(xtra, fill), each(ents, start), each(tits, startFill), each(ents, fill)]);
-    else if (g.mode === "N") run([lim => pls.filter(p => p.ent || p.tit).sort(byNeed).forEach(p => start(p, lim)), each(xtra, fill), each(() => pls, fill)]);
-    else {                                        // T: titulares (incluidos los ENT marcados como titulares); los ENT sin marca de titular entran 22′ y los releva un titular
-      run([each(tits, start), each(() => ents().filter(p => !p.tit), start), each(xtra, fill), each(() => pls, fill)]);
-      const later = games.slice(games.indexOf(g) + 1).filter(h => h.on && (h.mode === "E" || h.mode === "CT"));
-      const future = later.reduce((a, h) => a + 90 * (h.k === "A" ? 70 / 90 : 93 / 90), 0);   // base que aún podrán sumar los ENT en partidos con prioridad entrenables
-      for (const p of ents().filter(q => !q.tit && avail(q) && need(q) - future > 0)) {
-        if (subs() >= 5) { notes.push(`${g.name}: se llegó al máximo de 5 cambios`); break; }
-        const sl = slots.filter(s => s.pos === p.pos && s.es.length === 1 && s.es[0].p.tit && !s.es[0].p.ent).sort((a, b) => need(a.es[0].p) - need(b.es[0].p))[0];
-        if (!sl) { notes.push(`${g.name}: ${p.name} no tiene un titular de ${p.pos} al que relevar`); continue; }
-        const m = Math.max(5, Math.min(AUTO_STINT, Math.ceil(need(p) / w), rem(p)));
-        sl.es.unshift({ p, m }); sl.es[1].m = 90 - m; used.add(p.pid);
-      }
+           lim => { for (const p of xtra()) { if (nx >= 4) break; const sl = ext(p, lim); if (sl) { sl.ex = true; nx++; } } },
+           titN, entA, titA, extA]);
+    } else if (g.mode === "E") run([entN, entA, titN, titA, extG, extA]);
+    else if (g.mode === "X") run([entN, titN, extG, entA, titA, extA]);
+    else run([entN, titN, entA, titA, extG, extA]);
+    // último recurso: si aún faltan puestos, cualquier jugador libre (se avisa)
+    if (slots.length < 11) { const before = slots.length; run([lim => pls.slice().sort(byUsed).forEach(p => { if (avail(p) && slots.length < 11) { const pos = defPos(lim); if (pos) put(p, pos); } })]); if (slots.length > before) notes.push(`${g.name}: se completaron ${slots.length - before} puesto(s) con jugadores fuera de su orden`); }
+    // quienes siguen necesitando porcentaje y no tienen puesto entran unos minutos al inicio y los releva otro de su misma posición (máx. 5 cambios)
+    if (g.mode !== "CT") for (const p of pls.filter(q => (q.ent || q.tit) && avail(q) && need(q) > 0).sort(byNeed)) {
+      if (subs() >= 5) { notes.push(`${g.name}: se llegó al máximo de 5 cambios`); break; }
+      const sl = slots.filter(s => s.pos === p.pos && s.es.length === 1 && !(s.es[0].p.ent && need(s.es[0].p) > 0) && need(s.es[0].p) < need(p)).sort((a, b) => need(a.es[0].p) - need(b.es[0].p))[0];
+      if (!sl) { notes.push(`${g.name}: ${p.name} no tiene un puesto de ${p.pos} disponible`); continue; }
+      const m = Math.max(5, Math.min(AUTO_STINT, Math.ceil(need(p) / w)));
+      const o = sl.es[0].p; if (autoOk(o, sl.pos)) tb[o.pid] -= m * w;
+      if (autoOk(p, sl.pos)) tb[p.pid] = (tb[p.pid] || 0) + m * w;
+      sl.es.unshift({ p, m }); sl.es[1].m = 90 - m; used.add(p.pid);
     }
-    // quien no alcanza los 90′ por su tope semanal es relevado por otro jugador
-    slots.forEach(s => {
-      const f = s.es[0]; if (s.es.length > 1 || f.m >= 90) return;
-      const rel = pls.filter(p => avail(p) && p !== f.p).sort(byUsed)[0];
-      if (rel && subs() < 5) { s.es.push({ p: rel, m: 90 - f.m }); used.add(rel.pid); } else f.m = 90;
-    });
     // numeración de puestos: cada posición toma primero los números de la formación base; las demás, los que queden libres
     const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
     if (g.mode === "CT") slots.filter(s => s.ex).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });   // Corner Tactic: puestos 2 a 5 para los EXT
