@@ -1329,7 +1329,7 @@ function autoWarn(pl, tbl) {
 function autoPlan(pls, games) {
   const firstOff = games.findIndex(h => h.on && h.k !== "A");   // próximo partido oficial: ahí no juegan los suspendidos
   const S = {}; pls.forEach(p => { S[p.pid] = { base: 0, used: 0 }; });
-  const plans = [], notes = [];
+  const plans = [], notes = [], GS = [];
   const MINC = { GK: 1, DEF: 3, MID: 3, ATT: 1 }, BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
   const wOf = h => h.k === "A" ? 70 / 90 : 93 / 90;
   games.forEach((g, gi) => {
@@ -1423,17 +1423,103 @@ function autoPlan(pls, games) {
     slots.forEach(sl => { if (!sl.es.length) return; const sum = sl.es.reduce((a, e) => a + e.m, 0); if (sum !== 90) { sl.es[0].m += 90 - sum; if (autoOk(sl.es[0].p, sl.pos)) tb[sl.es[0].p.pid] = (tb[sl.es[0].p.pid] || 0) + (90 - sum) * w; } });
     slots.forEach(sl => { if (sl.es.length === 2) sl.es[1].m = 90 - sl.es[0].m; });
     for (let i = slots.length - 1; i >= 0; i--) if (!slots[i].es.length) slots.splice(i, 1);
-    // numeración de puestos: cada posición toma primero los números de la formación base; las demás, los que queden libres
-    const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
-    if (g.mode === "CT") slots.filter(s => s.ex).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });   // Corner Tactic: puestos 2 a 5 para los EXT
-    slots.filter(s => !s.done).sort((a, b) => SLOT_POS_OPTS.indexOf(a.pos) - SLOT_POS_OPTS.indexOf(b.pos)).forEach(s => { const ix = free.find(i => BASE_POS[i] === s.pos); if (ix === undefined) defer.push(s); else { num[ix] = s; free.splice(free.indexOf(ix), 1); } });
-    defer.forEach(s => { num[free.shift()] = s; });
-    const P = BASE_POS.slice();
-    const Sx = num.map((s, i) => !s ? [] : (P[i] = s.pos, s.es.map((e, k) => ({ p: e.p.pid, m: s.es.length === 1 ? "" : (k === 0 || s.es.length > 2) ? String(e.m) : "" }))));
-    num.forEach((s, i) => { if (!s) return; const mins = minsArr(Sx[i].map(e => ({ ...e }))); s.es.forEach((e, k) => { S[e.p.pid].used += mins[k]; if (autoOk(e.p, s.pos)) S[e.p.pid].base += mins[k] * w; }); });
-    plans.push({ s: Sx, p: P, k: g.k, filled: slots.length, subs: subs() });
+    slots.forEach(sl => sl.es.forEach(e => { S[e.p.pid].used += e.m; if (autoOk(e.p, sl.pos)) S[e.p.pid].base += e.m * w; }));
+    GS.push({ g, gi, w, slots });
+    plans.push(null);
   });
+  autoReview(pls, GS, firstOff);
+  GS.forEach(G => { plans[G.gi] = autoBuild(G, pls); });
   return { plans, notes };
+}
+// Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ cada uno (si son un entrenable y otro jugador, el entrenable juega lo mínimo y el otro el resto); 3 jugadores 30′ cada uno
+const AUTO_TGT_ENT_PLAN = 93, AUTO_MARG = 2;
+function autoMinutes(GS, F) {
+  const base = {}, mins = {};
+  GS.forEach(G => G.slots.forEach(sl => {
+    const n = sl.es.length; sl.es.forEach(e => { e.flex = false; });
+    if (n === 1) sl.es[0].m = 90;
+    else if (n === 3) sl.es.forEach(e => { e.m = 30; });
+    else if (n === 2) { const [x, y] = sl.es; if (x.p.ent && !y.p.ent) x.flex = true; else if (y.p.ent && !x.p.ent) y.flex = true; else { x.m = 45; y.m = 45; } }
+  }));
+  GS.forEach(G => G.slots.forEach(sl => sl.es.forEach(e => { if (!e.flex && autoOk(e.p, sl.pos)) F[e.p.pid] = (F[e.p.pid] || 0) + e.m * G.w; })));
+  const fl = {};
+  GS.forEach(G => G.slots.forEach(sl => sl.es.forEach(e => { if (e.flex) (fl[e.p.pid] = fl[e.p.pid] || []).push({ e, G, sl }); })));
+  for (const pid in fl) {
+    const list = fl[pid], p = list[0].e.p, ws = list.reduce((a, x) => a + (autoOk(p, x.sl.pos) ? x.G.w : 0), 0);
+    const rem = Math.max(0, AUTO_TGT_ENT_PLAN - (F[pid] || 0)), m = ws > 0 ? Math.max(5, Math.min(85, Math.ceil(rem / ws) + AUTO_MARG)) : 5;
+    list.forEach(x => { x.e.m = m; x.sl.es.find(o => o !== x.e).m = 90 - m; });
+  }
+  GS.forEach(G => G.slots.forEach(sl => sl.es.forEach(e => { mins[e.p.pid] = (mins[e.p.pid] || 0) + e.m; base[e.p.pid] = (base[e.p.pid] || 0) + (autoOk(e.p, sl.pos) ? e.m * G.w : 0); })));
+  return { base, mins };
+}
+function autoCost(pls, GS, firstOff) {
+  const { base, mins } = autoMinutes(GS, {});
+  let cost = 0, anyShort = false;
+  for (const p of pls) {
+    const b = base[p.pid] || 0, m = mins[p.pid] || 0, tgt = p.ent ? AUTO_TGT_ENT_PLAN : p.tit ? AUTO_TGT_TIT : 0;
+    if (p.inj) cost += 100 * m;
+    if (tgt && !p.inj && autoOk(p, p.pos)) {
+      const short = Math.max(0, tgt - b);
+      if (short > 0.01) { anyShort = true; const wt = p.ent ? 4 : 1 + Math.max(0, 45 - (p.age ?? 30)) / 30; cost += wt * (20000 + 3000 * short); }
+      else if (p.ent) cost += 60 * Math.max(0, b - tgt - AUTO_MARG * 1.04);
+    } else if (p.ent && !p.inj) cost += 60 * m;
+    if (!p.ent && p.tit && m > 180) cost += 3000 * (m - 180);
+    if (!p.ent) cost += 0.04 * m * m;
+  }
+  for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += (anyShort ? 50 : 2) * (mins[p.pid] || 0);
+  GS.forEach(G => {
+    let sb = 0;
+    G.slots.forEach(sl => { sb += sl.es.length - 1; sl.es.forEach(e => { if (e.p.susp && G.gi === firstOff) cost += 1e6; if (sl.ex && !anyShort && (e.p.ent || e.p.tit)) cost += 20 * e.m; }); });
+    cost += 4 * sb * sb;
+  });
+  return cost;
+}
+// Fase de revisión: mejora por búsqueda local el reparto que armó el cálculo inicial (cambiar, agregar o quitar jugadores de un puesto, o intercambiar entre partidos)
+function autoReview(pls, GS, firstOff) {
+  if (!GS.length) return;
+  let best = autoCost(pls, GS, firstOff);
+  const okAt = (p, sl, G) => !(p.ent || p.tit) || p.pos === sl.pos;
+  const susp = (p, G) => p.susp && G.gi === firstOff;
+  const subsOf = G => G.slots.reduce((a, s) => a + s.es.length - 1, 0);
+  const inG = G => new Set(G.slots.flatMap(s => s.es.map(e => e.p.pid)));
+  const test = (apply, undo) => { apply(); const c = autoCost(pls, GS, firstOff); if (c < best - 1e-6) { best = c; return true; } undo(); return false; };
+  for (let sweep = 0; sweep < 40; sweep++) {
+    let improved = false;
+    for (const G of GS) {
+      for (const sl of G.slots) {
+        for (let k = 0; k < sl.es.length; k++) {
+          const cur = sl.es[k].p;
+          for (const c of pls) { if (c === cur || inG(G).has(c.pid) || susp(c, G) || !okAt(c, sl, G)) continue; if (test(() => { sl.es[k].p = c; }, () => { sl.es[k].p = cur; })) { improved = true; break; } }
+        }
+        for (const c of pls) {
+          if (sl.es.length >= 3 || subsOf(G) >= 5 || inG(G).has(c.pid) || susp(c, G) || !okAt(c, sl, G)) continue;
+          if (test(() => { sl.es.push({ p: c, m: 0 }); }, () => { sl.es.pop(); })) improved = true;
+        }
+        for (let k = sl.es.length - 1; k >= 0 && sl.es.length > 1; k--) { const rm = sl.es[k]; if (test(() => { sl.es.splice(k, 1); }, () => { sl.es.splice(k, 0, rm); })) improved = true; }
+      }
+    }
+    // intercambios entre partidos (misma posición)
+    for (let i = 0; i < GS.length; i++) for (let j = i + 1; j < GS.length; j++) for (const s1 of GS[i].slots) for (const s2 of GS[j].slots) {
+      if (s1.pos !== s2.pos) continue;
+      for (const e1 of s1.es) for (const e2 of s2.es) {
+        const p1 = e1.p, p2 = e2.p; if (p1 === p2 || inG(GS[j]).has(p1.pid) || inG(GS[i]).has(p2.pid) || susp(p1, GS[j]) || susp(p2, GS[i]) || !okAt(p1, s2, GS[j]) || !okAt(p2, s1, GS[i])) continue;
+        if (test(() => { e1.p = p2; e2.p = p1; }, () => { e1.p = p1; e2.p = p2; })) improved = true;
+      }
+    }
+    if (!improved) break;
+  }
+  autoMinutes(GS, {});
+}
+function autoBuild(G, pls) {
+  const { g, slots } = G;
+  const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
+  slots.forEach(s => { s.done = false; });
+  if (g.mode === "CT") slots.filter(s => s.ex).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });   // Corner Tactic: puestos 2 a 5 para los EXT
+  slots.filter(s => !s.done).sort((a, b) => SLOT_POS_OPTS.indexOf(a.pos) - SLOT_POS_OPTS.indexOf(b.pos)).forEach(s => { const ix = free.find(i => BASE_POS[i] === s.pos); if (ix === undefined) defer.push(s); else { num[ix] = s; free.splice(free.indexOf(ix), 1); } });
+  defer.forEach(s => { num[free.shift()] = s; });
+  const P = BASE_POS.slice();
+  const Sx = num.map((s, i) => !s ? [] : (P[i] = s.pos, s.es.map((e, k) => ({ p: e.p.pid, m: s.es.length === 1 ? "" : (k === 0 || s.es.length > 2) ? String(e.m) : "" }))));
+  return { s: Sx, p: P, k: g.k, filled: slots.length, subs: slots.reduce((a, s) => a + s.es.length - 1, 0) };
 }
 // Porcentajes resultantes con las fórmulas reales de la página (las alineaciones sugeridas se aplican a una copia temporal)
 function autoEvaluate(pls, plans) {

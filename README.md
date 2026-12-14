@@ -351,3 +351,8 @@ Qué tener en cuenta:
 - Formación: 4-4-2 salvo que los minutos necesarios de una posición no quepan; entonces se mueve un puesto (límites 1/5/5/3).
 - Corner Tactic: los EXT solo ocupan los puestos que sobran una vez cubiertos los minutos necesarios.
 - La ventana AUTO muestra un "Resumen de porcentajes" (minutos, porcentaje y ✓/✗) para entrenables y titulares tras "Calcular".
+
+## v59 — AUTO: fase de revisión
+- Tras el cálculo inicial, una fase de revisión mejora todas las alineaciones a la vez (cambia/agrega/quita jugadores de un puesto e intercambia entre partidos) minimizando: entrenables o titulares bajo su mínimo (los titulares más viejos son los primeros en quedar bajo el mínimo), minutos de más de los entrenables, titulares sobre 180′ semanales, uso de EXT/lesionados y concentración de cambios.
+- Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ c/u (si son entrenable + otro, el entrenable juega solo los minutos necesarios + ~2′ de margen y el otro el resto); 3 jugadores 30′ c/u. Máx. 5 cambios por partido.
+- Los entrenables ya no rellenan puestos una vez cumplido su mínimo.
