@@ -367,3 +367,7 @@ Qué tener en cuenta:
 - El arquero siempre es el número 1 (también en Corner Tactic).
 - Los entrenables ya no son relleno: pasado su mínimo solo juegan lo que el reparto exige; los puestos sobrantes los toman titulares (máx. 180′) o EXT.
 - Corner Tactic: los números 2–5 se asignan primero a EXT, luego a titulares y solo si es necesario a puestos con entrenables.
+
+## v62 — Intercambiar alineaciones y «Ya jugado» en AUTO
+- Cada alineación de titulares tiene un selector «Intercambiar…» que cambia todos sus jugadores (puestos, posiciones y minutos) con los de otra alineación; rival, fecha y tipo (Liga/Copa/Amistoso) se quedan en su partido. Para deshacerlo, se vuelve a intercambiar.
+- AUTO: se quita la columna de minutos; el panel de partidos tiene la columna «Ya jugado». Un partido ya jugado no se recalcula ni se modifica: el algoritmo cuenta los minutos de su alineación guardada (con el peso Oficial/Amistoso del partido) y reparte solo los partidos restantes. La marca queda guardada en el navegador; recuerda desmarcarla la semana siguiente.

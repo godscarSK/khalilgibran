@@ -525,9 +525,9 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
 <dialog id="autoDlg" class="dlg" aria-labelledby="autoTitle">
   <h2 id="autoTitle">AUTO — alineaciones de la semana</h2>
   <p class="hint">Indica qué partidos se juegan y la prioridad de cada uno; ajusta la posición, los minutos de la semana y si puede ser titular. Después pulsa «Calcular»: verás la sugerencia y solo se aplica si pulsas «Aplicar».</p>
-  <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th></tr></thead><tbody id="autoGames"></tbody></table>
+  <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th><th title="Si el partido ya se jugó, se usa su alineación guardada y solo se completan los demás">Ya jugado</th></tr></thead><tbody id="autoGames"></tbody></table>
   <div class="ages" id="autoFilt" role="group" aria-label="Filtrar por marca"></div>
-  <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th title="Por ahora el algoritmo ignora los minutos">Minutos (no se usa)</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
+  <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
   <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoApply" type="button" disabled>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
 </dialog>
@@ -1196,7 +1196,7 @@ function applyHidden() {
 }
 function buildLineups() {
   const art = (l, i) => `<article class="lu" data-l="${i}">
-    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
+    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<select class="btn" data-swap="${i}" aria-label="Intercambiar esta alineación con otra" title="Intercambia los jugadores de esta alineación con los de otra (los datos del partido —rival, fecha, tipo— no se mueven)" style="min-height:28px;padding:2px 4px;margin-left:4px;max-width:110px"><option value="">Intercambiar…</option>${LINEUPS.slice(0, NT).map((o, j) => j === i ? "" : `<option value="${j}">con ${esc(o.name)}</option>`).join("")}</select><button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
     <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese partido fue oficial (${l.cl}: sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el porcentaje de entrenamiento"><option value="C">${l.cl}</option><option value="A">Amistoso</option></select>` : ""}
       <input class="rival" type="text" maxlength="30" placeholder="Rival" aria-label="Rival de ${esc(l.name)}" data-r="${i}">
       <input class="date" type="date" aria-label="Fecha de ${esc(l.name)}" data-d="${i}"></div>
@@ -1295,9 +1295,9 @@ const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", 
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
 const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
 const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 90, AUTO_STINT = 22, AUTO_DEFMIN = 360;
-const autoCfg = { filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, k: "C", mode: "T" })) };
+const autoCfg = { filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
 let autoRes = null;
-try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
+try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
 const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify(autoCfg)); } catch {} };
 const autoCode = pid => PLAN_CODE[entPlan.get(String(pid))];
 function autoPlayers() {
@@ -1327,11 +1327,19 @@ function autoWarn(pl, tbl) {
   return SLOT_POS_OPTS.includes(pl.mark) && pl.pos !== pl.mark ? `Está marcado ${pl.mark}: en ${pl.pos} sus minutos no cuentan para Formación` : "";
 }
 
+let AUTO_BASE0 = {}, AUTO_MINS0 = {};   // aporte de los partidos ya jugados
 const MINC = { GK: 1, DEF: 3, MID: 3, ATT: 1 };
 function autoPlan(pls, games) {
+  const doneIdx = games.map((h, i) => h.on && h.done ? i : -1).filter(i => i >= 0);
+  games = games.map(h => h.done ? { ...h, on: false } : h);   // los partidos ya jugados no se planifican: aportan los minutos de su alineación guardada
   const firstOff = games.findIndex(h => h.on && h.k !== "A");   // próximo partido oficial: ahí no juegan los suspendidos
   const S = {}; pls.forEach(p => { S[p.pid] = { base: 0, used: 0 }; });
   const plans = [], notes = [], GS = [];
+  AUTO_BASE0 = {}; AUTO_MINS0 = {};
+  doneIdx.forEach(i => {
+    const L = lu[i], h = games[i], w0 = h.k === "A" ? 70 / 90 : 93 / 90, byP = new Map(pls.map(p => [p.pid, p]));
+    L.s.forEach((es, j) => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { const p = byP.get(String(e.p)); if (!p) return; S[p.pid].used += mm[k]; AUTO_MINS0[p.pid] = (AUTO_MINS0[p.pid] || 0) + mm[k]; if (autoOk(p, L.p[j] || "")) { S[p.pid].base += mm[k] * w0; AUTO_BASE0[p.pid] = (AUTO_BASE0[p.pid] || 0) + mm[k] * w0; } }); });
+  });
   const BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
   const wOf = h => h.k === "A" ? 70 / 90 : 93 / 90;
   games.forEach((g, gi) => {
@@ -1436,7 +1444,8 @@ function autoPlan(pls, games) {
 // Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ cada uno (si son un entrenable y otro jugador, el entrenable juega lo mínimo y el otro el resto); 3 jugadores 30′ cada uno
 const AUTO_TGT_ENT_PLAN = 93, AUTO_MARG = 2, AUTO_EXC = 25;   // AUTO_EXC: minutos por encima del mínimo que se toleran a un entrenable
 function autoMinutes(GS, F) {
-  const base = {}, mins = {};
+  const base = { ...AUTO_BASE0 }, mins = { ...AUTO_MINS0 };
+  Object.assign(F, AUTO_BASE0);
   GS.forEach(G => G.slots.forEach(sl => {
     const n = sl.es.length; sl.es.forEach(e => { e.flex = false; });
     if (n === 1) sl.es[0].m = 90;
@@ -1556,7 +1565,7 @@ function autoRun() {
   autoRes = { plans, notes, ev, games };
   const bad = ev.filter(r => r.pct < r.req - 1e-9);
   const lines = games.map((g, i) => {
-    const pl = plans[i]; if (!pl) return "";
+    const pl = plans[i]; if (!pl) return g.on && g.done ? `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ya jugado</small></h3><p>Se usa la alineación guardada.</p></section>` : "";
     const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
     return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
@@ -1573,9 +1582,9 @@ function autoRun() {
 }
 function renderAuto() {
   const pls = autoPlayers();
-  $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td></tr>`; }).join("");
+  $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td><td><input type="checkbox" data-ag="done" data-i="${i}"${g.done ? " checked" : ""} aria-label="Ya jugado"></td></tr>`; }).join("");
   $("#autoFilt").innerHTML = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"].map(m => `<button type="button" data-af="${m}" aria-pressed="${!autoCfg.filt.length || autoCfg.filt.includes(m)}">${m}</button>`).join("");
-  $("#autoRows").innerHTML = pls.filter(p => !autoCfg.filt.length || autoCfg.filt.includes(p.mark)).map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="number" min="0" max="999" step="1" value="${p.min}" data-ap="min"></td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
+  $("#autoRows").innerHTML = pls.filter(p => !autoCfg.filt.length || autoCfg.filt.includes(p.mark)).map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
   $("#autoUndo").hidden = !localStorage.getItem(AUTO_UNDO);
 }
 function autoOpen() {
@@ -1611,7 +1620,7 @@ function autoWire() {
   });
   $("#autoDlg").addEventListener("change", ev => {
     const t = ev.target, i = +t.dataset.i;
-    if (t.dataset.ag) { const g = autoCfg.games[i]; if (t.dataset.ag === "on") g.on = t.checked; else g[t.dataset.ag] = t.value; autoSave(); autoRes = null; $("#autoApply").disabled = true; return; }
+    if (t.dataset.ag) { const g = autoCfg.games[i]; if (t.dataset.ag === "on" || t.dataset.ag === "done") g[t.dataset.ag] = t.checked; else g[t.dataset.ag] = t.value; autoSave(); autoRes = null; $("#autoApply").disabled = true; return; }
     if (t.dataset.ap) {
       const pid = t.closest("tr").dataset.pid, r = autoCfg.rows[pid] = autoCfg.rows[pid] || {};
       if (t.dataset.ap === "tit") r.tit = t.checked; else if (t.dataset.ap === "min") r.min = t.value === "" ? "" : Math.max(0, Number(t.value)); else r.pos = t.value;
@@ -1868,6 +1877,13 @@ function init() {
   });
   $("#lineups").addEventListener("change", e => {
     if (e.target.closest("[data-min]")) { renderAll(); return; }
+    const sw = e.target.closest("[data-swap]");
+    if (sw) {                                        // intercambiar los jugadores de dos alineaciones completas
+      const i = +sw.dataset.swap, j = sw.value === "" ? -1 : +sw.value; sw.value = "";
+      if (j < 0 || j === i || !LINEUPS[j] || LINEUPS[j].jr) return;
+      [lu[i].s, lu[j].s] = [lu[j].s, lu[i].s]; [lu[i].p, lu[j].p] = [lu[j].p, lu[i].p];
+      saveLineup(i); saveLineup(j); renderAll(); return;
+    }
     const ct = e.target.closest("[data-ct]");
     if (ct) { lu[+ct.dataset.ct].k = ct.value === "A" ? "A" : "C"; saveLineup(+ct.dataset.ct); renderPool(); return; }
     const yy = e.target.closest("[data-y]");
