@@ -356,3 +356,9 @@ Qué tener en cuenta:
 - Tras el cálculo inicial, una fase de revisión mejora todas las alineaciones a la vez (cambia/agrega/quita jugadores de un puesto e intercambia entre partidos) minimizando: entrenables o titulares bajo su mínimo (los titulares más viejos son los primeros en quedar bajo el mínimo), minutos de más de los entrenables, titulares sobre 180′ semanales, uso de EXT/lesionados y concentración de cambios.
 - Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ c/u (si son entrenable + otro, el entrenable juega solo los minutos necesarios + ~2′ de margen y el otro el resto); 3 jugadores 30′ c/u. Máx. 5 cambios por partido.
 - Los entrenables ya no rellenan puestos una vez cumplido su mínimo.
+
+## v60 — AUTO: filtro de marcas y ajustes del algoritmo
+- Filtro de marcas (GK, DEF, MID, ATT, ENT, EXT) sobre la tabla de jugadores de AUTO; todos activos por defecto, se pulsa para ocultar/mostrar una marca y queda guardado. Solo afecta lo que se ve: el cálculo usa a todos los jugadores.
+- Entrenables: se tolera hasta 25′ sobre el mínimo; más allá se penaliza fuerte. Si hay un cambio doble (3 en un puesto) se prefieren entrenables de esa posición entre sí.
+- EXT: respetan su posición asignada (p. ej. un EXT con orden GK juega de arquero) y no participan en sustituciones (puesto individual de 90′). En Corner Tactic cada EXT ocupa un puesto de su posición.
+- La revisión puede cambiar la formación de un partido (máx. 1/5/5/3; mín. 3 DEF, 3 MED, 1 DEL) cuando no hay jugadores suficientes de una posición. El informe avisa si algún titular supera 180′ o algún entrenable juega bastante más del mínimo por falta de jugadores de su posición.

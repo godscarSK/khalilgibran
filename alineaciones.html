@@ -526,6 +526,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <h2 id="autoTitle">AUTO — alineaciones de la semana</h2>
   <p class="hint">Indica qué partidos se juegan y la prioridad de cada uno; ajusta la posición, los minutos de la semana y si puede ser titular. Después pulsa «Calcular»: verás la sugerencia y solo se aplica si pulsas «Aplicar».</p>
   <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th></tr></thead><tbody id="autoGames"></tbody></table>
+  <div class="ages" id="autoFilt" role="group" aria-label="Filtrar por marca"></div>
   <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th title="Por ahora el algoritmo ignora los minutos">Minutos (no se usa)</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
   <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoApply" type="button" disabled>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
@@ -1294,9 +1295,9 @@ const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", 
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
 const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
 const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 90, AUTO_STINT = 22, AUTO_DEFMIN = 360;
-const autoCfg = { rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, k: "C", mode: "T" })) };
+const autoCfg = { filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, k: "C", mode: "T" })) };
 let autoRes = null;
-try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
+try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
 const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify(autoCfg)); } catch {} };
 const autoCode = pid => PLAN_CODE[entPlan.get(String(pid))];
 function autoPlayers() {
@@ -1326,11 +1327,12 @@ function autoWarn(pl, tbl) {
   return SLOT_POS_OPTS.includes(pl.mark) && pl.pos !== pl.mark ? `Está marcado ${pl.mark}: en ${pl.pos} sus minutos no cuentan para Formación` : "";
 }
 
+const MINC = { GK: 1, DEF: 3, MID: 3, ATT: 1 };
 function autoPlan(pls, games) {
   const firstOff = games.findIndex(h => h.on && h.k !== "A");   // próximo partido oficial: ahí no juegan los suspendidos
   const S = {}; pls.forEach(p => { S[p.pid] = { base: 0, used: 0 }; });
   const plans = [], notes = [], GS = [];
-  const MINC = { GK: 1, DEF: 3, MID: 3, ATT: 1 }, BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
+  const BASEC = { GK: 1, DEF: 4, MID: 4, ATT: 2 };
   const wOf = h => h.k === "A" ? 70 / 90 : 93 / 90;
   games.forEach((g, gi) => {
     if (!g.on) { plans.push(null); return; }
@@ -1363,11 +1365,11 @@ function autoPlan(pls, games) {
     SLOT_POS_OPTS.forEach(q => { for (let i = 0; i < counts[q]; i++) slots.push({ pos: q, es: [], left: 90, ex: false }); });
     // Corner Tactic: hasta 4 puestos para EXT, solo de los que sobran (los demás ya cumplen su mínimo con los puestos restantes)
     if (g.mode === "CT") {
-      const e = { DEF: 0, MID: 0, ATT: 0 }; let ne = Math.min(4, xtra().length);
-      while (ne > 0) {
-        const q = ["DEF", "MID", "ATT"].filter(x => (counts[x] - e[x] - 1) * 90 * R >= Dm[x] && counts[x] - e[x] > 0).sort((x, y) => ((counts[y] - e[y]) * 90 * R - Dm[y]) - ((counts[x] - e[x]) * 90 * R - Dm[x]))[0];
-        if (!q) break;
-        slots.filter(sl => sl.pos === q && !sl.ex)[0].ex = true; e[q]++; ne--;
+      const e = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
+      for (const x of xtra()) {   // cada EXT juega en su posición asignada, solo si ese puesto sobra
+        if (slots.filter(sl => sl.ex).length >= 4) break;
+        const q = x.pos; if (counts[q] - e[q] <= 0 || (counts[q] - e[q] - 1) * 90 * R < Dm[q] || !avail(x)) continue;
+        const sl = slots.filter(z => z.pos === q && !z.ex)[0]; sl.ex = true; sl.exP = x; e[q]++;
       }
       if (slots.filter(sl => sl.ex).length < 4) notes.push(`${g.name}: Corner Tactic con ${slots.filter(sl => sl.ex).length} EXT (los demás puestos se necesitan para cumplir el entrenamiento)`);
     }
@@ -1400,7 +1402,7 @@ function autoPlan(pls, games) {
       if (!pack(p)) unplaced.push(p);
     });
     // 4) EXT de Corner Tactic (solo en los puestos que sobran)
-    slots.filter(sl => sl.ex).forEach(sl => { const x = xtra().find(avail); if (x) { sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); } else sl.ex = false; });
+    slots.filter(sl => sl.ex).forEach(sl => { const x = sl.exP && avail(sl.exP) ? sl.exP : null; if (x) { sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); } else sl.ex = false; });
     // 5) minutos que sobran en un puesto: otro jugador de esa posición (ENT, luego titulares) o, si no hay, se alargan los minutos del último
     const spare = sl => [...ents(), ...tits()].find(p => avail(p) && p.pos === sl.pos && need(p) === 0);
     slots.filter(sl => !sl.ex).forEach(sl => {
@@ -1414,7 +1416,7 @@ function autoPlan(pls, games) {
       const cnt = q => slots.filter(x => x.pos === q).length;
       const p = left.find(x => cnt(x.pos) < POS_MAX[x.pos] && (x.pos !== "GK" || cnt("GK") < 1));
       if (p) { sl.pos = p.pos; place(p, sl, Math.min(90, Math.max(5, Math.ceil(need(p) / w)))); left = left.filter(x => x !== p); if (sl.left > 0) { const q = spare(sl); if (q && sl.left >= 10 && canAdd(sl)) place(q, sl, sl.left); } return; }
-      const x = xtra().find(avail);
+      const x = xtra().find(q => avail(q) && q.pos === sl.pos) || xtra().find(avail);
       if (x) { const hasNeed = pls.some(q => need(q) > 0 && !used.has(q.pid)); sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); if (hasNeed) notes.push(`${g.name}: se usó EXT pero hay jugadores que no completan su porcentaje`); return; }
       const y = pls.filter(q => avail(q) && !q.inj).sort(byUsed)[0] || pls.filter(q => avail(q)).sort(byUsed)[0];
       if (y) { sl.es.push({ p: y, m: 90 }); sl.left = 0; used.add(y.pid); notes.push(`${g.name}: ${y.name} juega fuera de su orden o lesionado para completar los 11`); }
@@ -1432,7 +1434,7 @@ function autoPlan(pls, games) {
   return { plans, notes };
 }
 // Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ cada uno (si son un entrenable y otro jugador, el entrenable juega lo mínimo y el otro el resto); 3 jugadores 30′ cada uno
-const AUTO_TGT_ENT_PLAN = 93, AUTO_MARG = 2;
+const AUTO_TGT_ENT_PLAN = 93, AUTO_MARG = 2, AUTO_EXC = 25;   // AUTO_EXC: minutos por encima del mínimo que se toleran a un entrenable
 function autoMinutes(GS, F) {
   const base = {}, mins = {};
   GS.forEach(G => G.slots.forEach(sl => {
@@ -1461,15 +1463,20 @@ function autoCost(pls, GS, firstOff) {
     if (tgt && !p.inj && autoOk(p, p.pos)) {
       const short = Math.max(0, tgt - b);
       if (short > 0.01) { anyShort = true; const wt = p.ent ? 4 : 1 + Math.max(0, 45 - (p.age ?? 30)) / 30; cost += wt * (20000 + 3000 * short); }
-      else if (p.ent) cost += 60 * Math.max(0, b - tgt - AUTO_MARG * 1.04);
-    } else if (p.ent && !p.inj) cost += 60 * m;
+      else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 0.5 * Math.max(0, b - tgt);
+    } else if (p.ent && !p.inj) cost += 100 * m;
     if (!p.ent && p.tit && m > 180) cost += 3000 * (m - 180);
     if (!p.ent) cost += 0.04 * m * m;
   }
   for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += (anyShort ? 50 : 2) * (mins[p.pid] || 0);
   GS.forEach(G => {
     let sb = 0;
-    G.slots.forEach(sl => { sb += sl.es.length - 1; sl.es.forEach(e => { if (e.p.susp && G.gi === firstOff) cost += 1e6; if (sl.ex && !anyShort && (e.p.ent || e.p.tit)) cost += 20 * e.m; }); });
+    G.slots.forEach(sl => {
+      sb += sl.es.length - 1;
+      const n = sl.es.length, ne = sl.es.filter(e => e.p.ent).length, avail = pls.filter(p => p.ent && !p.inj && p.pos === sl.pos).length;
+      if (n >= 2) { cost += 300 * Math.max(0, Math.min(n, avail) - ne); if (sl.es.some(e => !e.p.ent && !e.p.tit)) cost += 1e5; }   // con cambios: primero entrenables de esa posición; los EXT no se sustituyen
+      sl.es.forEach(e => { if (e.p.pos !== sl.pos) cost += 1e5; if (e.p.susp && G.gi === firstOff) cost += 1e6; if (sl.ex && !anyShort && (e.p.ent || e.p.tit)) cost += 20 * e.m; });
+    });
     cost += 4 * sb * sb;
   });
   return cost;
@@ -1478,7 +1485,7 @@ function autoCost(pls, GS, firstOff) {
 function autoReview(pls, GS, firstOff) {
   if (!GS.length) return;
   let best = autoCost(pls, GS, firstOff);
-  const okAt = (p, sl, G) => !(p.ent || p.tit) || p.pos === sl.pos;
+  const okAt = (p, sl, G) => p.pos === sl.pos && (sl.es.length <= 1 || (p.ent || p.tit));
   const susp = (p, G) => p.susp && G.gi === firstOff;
   const subsOf = G => G.slots.reduce((a, s) => a + s.es.length - 1, 0);
   const inG = G => new Set(G.slots.flatMap(s => s.es.map(e => e.p.pid)));
@@ -1492,10 +1499,21 @@ function autoReview(pls, GS, firstOff) {
           for (const c of pls) { if (c === cur || inG(G).has(c.pid) || susp(c, G) || !okAt(c, sl, G)) continue; if (test(() => { sl.es[k].p = c; }, () => { sl.es[k].p = cur; })) { improved = true; break; } }
         }
         for (const c of pls) {
-          if (sl.es.length >= 3 || subsOf(G) >= 5 || inG(G).has(c.pid) || susp(c, G) || !okAt(c, sl, G)) continue;
+          if (sl.es.length >= 3 || subsOf(G) >= 5 || inG(G).has(c.pid) || susp(c, G) || !(c.ent || c.tit) || c.pos !== sl.pos || sl.es.some(e => !e.p.ent && !e.p.tit)) continue;
           if (test(() => { sl.es.push({ p: c, m: 0 }); }, () => { sl.es.pop(); })) improved = true;
         }
         for (let k = sl.es.length - 1; k >= 0 && sl.es.length > 1; k--) { const rm = sl.es[k]; if (test(() => { sl.es.splice(k, 1); }, () => { sl.es.splice(k, 0, rm); })) improved = true; }
+      }
+    }
+    // cambio de formación: un puesto pasa a otra posición (respetando 1 GK, mín. 3 DEF/3 MED/1 DEL y máx. 5/5/3) con un jugador de esa posición
+    for (const G of GS) for (const sl of G.slots) {
+      if (sl.ex || sl.pos === "GK") continue;
+      const cnt = q => G.slots.filter(x => x.pos === q).length;
+      for (const q of ["DEF", "MID", "ATT"]) {
+        if (q === sl.pos || cnt(q) >= POS_MAX[q] || cnt(sl.pos) <= MINC[sl.pos]) continue;
+        const oldPos = sl.pos, oldEs = sl.es, ing = inG(G);
+        let done = false;
+        for (const c of pls) { if (done) break; if (c.pos !== q || ing.has(c.pid) || susp(c, G) || !(c.ent || c.tit)) continue; if (test(() => { sl.pos = q; sl.es = [{ p: c, m: 90 }]; }, () => { sl.pos = oldPos; sl.es = oldEs; })) { improved = true; done = true; } }
       }
     }
     // intercambios entre partidos (misma posición)
@@ -1541,6 +1559,8 @@ function autoRun() {
     return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
   const tot = {}; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
+  pls.filter(p => !p.ent && p.tit && (tot[p.pid] || 0) > 180).forEach(p => notes.push(`${p.name} juega ${tot[p.pid]}′ (más de 180′): no hay suficientes jugadores de ${p.pos} para repartir`));
+  pls.filter(p => p.ent && !p.inj && autoOk(p, p.pos) && (tot[p.pid] || 0) > 0).forEach(p => { const r = ev.find(x => x.p === p); if (r && r.pct >= r.req && (tot[p.pid] || 0) > 150) notes.push(`${p.name} (ENT) juega ${tot[p.pid]}′, más de lo mínimo: los puestos de ${p.pos} no se pueden cubrir de otra forma`); });
   const sumRows = ev.slice().sort((a, b) => (b.p.ent ? 1 : 0) - (a.p.ent ? 1 : 0) || a.p.name.localeCompare(b.p.name, "es")).map(r => `<tr class="${r.pct < r.req - 1e-9 ? "no" : "ok"}"><td class="l">${esc(r.p.name)}</td><td>${r.p.ent ? "ENT" : "Titular"}</td><td>${r.p.pos}</td><td>${tot[r.p.pid] || 0}′</td><td>${autoFmt.format(r.pct)} %</td><td>${r.req} %</td><td>${r.pct < r.req - 1e-9 ? "✗" : "✓"}</td></tr>`).join("");
   const sumTable = sumRows ? `<details class="asumt" open><summary>Resumen de porcentajes</summary><table class="autot"><thead><tr><th class="l">Jugador</th><th>Tipo</th><th>Orden</th><th>Minutos</th><th>Porcentaje</th><th>Exige</th><th></th></tr></thead><tbody>${sumRows}</tbody></table></details>` : "";
   $("#autoOut").innerHTML = sumTable + `<h3 class="asum ${bad.length ? "bad" : "good"}">${bad.length ? `No todos alcanzan el porcentaje exigido (${bad.length})` : "Todos los jugadores con objetivo lo alcanzan"}</h3>`
@@ -1552,7 +1572,8 @@ function autoRun() {
 function renderAuto() {
   const pls = autoPlayers();
   $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td></tr>`; }).join("");
-  $("#autoRows").innerHTML = pls.map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="number" min="0" max="999" step="1" value="${p.min}" data-ap="min"></td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
+  $("#autoFilt").innerHTML = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"].map(m => `<button type="button" data-af="${m}" aria-pressed="${!autoCfg.filt.length || autoCfg.filt.includes(m)}">${m}</button>`).join("");
+  $("#autoRows").innerHTML = pls.filter(p => !autoCfg.filt.length || autoCfg.filt.includes(p.mark)).map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="number" min="0" max="999" step="1" value="${p.min}" data-ap="min"></td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
   $("#autoUndo").hidden = !localStorage.getItem(AUTO_UNDO);
 }
 function autoOpen() {
@@ -1580,6 +1601,12 @@ function autoWire() {
   $("#autoRun").addEventListener("click", autoRun);
   $("#autoApply").addEventListener("click", autoApply);
   $("#autoUndo").addEventListener("click", autoUndo);
+  $("#autoFilt").addEventListener("click", ev => {
+    const b = ev.target.closest("button[data-af]"); if (!b) return; const m = b.dataset.af, all = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"];
+    const cur = autoCfg.filt.length ? new Set(autoCfg.filt) : new Set(all);
+    if (cur.has(m)) cur.delete(m); else cur.add(m);
+    autoCfg.filt = cur.size === 0 || cur.size === all.length ? [] : all.filter(x => cur.has(x)); autoSave(); renderAuto();
+  });
   $("#autoDlg").addEventListener("change", ev => {
     const t = ev.target, i = +t.dataset.i;
     if (t.dataset.ag) { const g = autoCfg.games[i]; if (t.dataset.ag === "on") g.on = t.checked; else g[t.dataset.ag] = t.value; autoSave(); autoRes = null; $("#autoApply").disabled = true; return; }
