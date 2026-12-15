@@ -705,7 +705,7 @@ function makePlayer(row, api) {
     injury: i ? (num(i.injury && i.injury.daysRemaining) > 0 ? num(i.injury.daysRemaining) : 0) : 0,
     red: i ? (num(i.stats && i.stats.cards && i.stats.cards.red) > 0 ? 1 : 0) : 0,
     form: i ? num(i.skills && i.skills.form) : null,
-    age: i ? num(num(i.age) !== null ? i.age : deepFind(i, /^age$/i)) : null,
+    age: i ? num(i.characteristics && i.characteristics.age) ?? num(i.age) ?? num(deepFind(i, /^age$/i)) : null,
     sk: i ? pickSkills(findSkillsSource(i)) : null
   };
 }
@@ -1379,7 +1379,7 @@ function autoPlan(pls, games) {
         const q = x.pos; if (counts[q] - e[q] <= 0 || (counts[q] - e[q] - 1) * 90 * R < Dm[q] || !avail(x)) continue;
         const sl = slots.filter(z => z.pos === q && !z.ex)[0]; sl.ex = true; sl.exP = x; e[q]++;
       }
-      if (slots.filter(sl => sl.ex).length < 4) notes.push(`${g.name}: Corner Tactic con ${slots.filter(sl => sl.ex).length} EXT (los demás puestos se necesitan para cumplir el entrenamiento)`);
+      
     }
     // 3) reparto de minutos: primero los entrenables, luego los titulares (más jóvenes primero)
     const place = (p, sl, m) => { sl.es.push({ p, m }); sl.left -= m; used.add(p.pid); if (autoOk(p, sl.pos)) tb[p.pid] = (tb[p.pid] || 0) + m * w; };
@@ -1425,9 +1425,9 @@ function autoPlan(pls, games) {
       const p = left.find(x => cnt(x.pos) < POS_MAX[x.pos] && (x.pos !== "GK" || cnt("GK") < 1));
       if (p) { sl.pos = p.pos; place(p, sl, Math.min(90, Math.max(5, Math.ceil(need(p) / w)))); left = left.filter(x => x !== p); if (sl.left > 0) { const q = spare(sl); if (q && sl.left >= 10 && canAdd(sl)) place(q, sl, sl.left); } return; }
       const x = xtra().find(q => avail(q) && q.pos === sl.pos) || xtra().find(avail);
-      if (x) { const hasNeed = pls.some(q => need(q) > 0 && !used.has(q.pid)); sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); if (hasNeed) notes.push(`${g.name}: se usó EXT pero hay jugadores que no completan su porcentaje`); return; }
+      if (x) { const hasNeed = pls.some(q => need(q) > 0 && !used.has(q.pid)); sl.es.push({ p: x, m: 90 }); sl.left = 0; used.add(x.pid); return; }
       const y = pls.filter(q => avail(q) && !q.inj).sort(byUsed)[0] || pls.filter(q => avail(q)).sort(byUsed)[0];
-      if (y) { sl.es.push({ p: y, m: 90 }); sl.left = 0; used.add(y.pid); notes.push(`${g.name}: ${y.name} juega fuera de su orden o lesionado para completar los 11`); }
+      if (y) { sl.es.push({ p: y, m: 90 }); sl.left = 0; used.add(y.pid); }
     });
     // cada puesto suma 90′: lo que quede sin repartir se suma al primero
     slots.forEach(sl => { if (!sl.es.length) return; const sum = sl.es.reduce((a, e) => a + e.m, 0); if (sum !== 90) { sl.es[0].m += 90 - sum; if (autoOk(sl.es[0].p, sl.pos)) tb[sl.es[0].p.pid] = (tb[sl.es[0].p.pid] || 0) + (90 - sum) * w; } });
@@ -1438,7 +1438,11 @@ function autoPlan(pls, games) {
     plans.push(null);
   });
   autoReview(pls, GS, firstOff);
-  GS.forEach(G => { plans[G.gi] = autoBuild(G, pls); });
+  GS.forEach(G => {
+    plans[G.gi] = autoBuild(G, pls);
+    G.slots.forEach(sl => sl.es.forEach(e => { if (e.p.pos !== sl.pos) notes.push(`${G.g.name}: ${e.p.name} (orden ${e.p.pos}) juega de ${sl.pos} por falta de jugadores`); if (e.p.inj) notes.push(`${G.g.name}: ${e.p.name} está lesionado y se incluyó para completar los 11`); }));
+    if (G.g.mode === "CT") { const nx = G.slots.filter(sl => sl.es.length === 1 && !sl.es[0].p.ent && !sl.es[0].p.tit).length; if (nx < 4) notes.push(`${G.g.name}: Corner Tactic con ${nx} EXT (los demás puestos se necesitan para cumplir el entrenamiento)`); }
+  });
   return { plans, notes };
 }
 // Reglas de minutos por puesto: 1 jugador 90′; 2 jugadores 45′ cada uno (si son un entrenable y otro jugador, el entrenable juega lo mínimo y el otro el resto); 3 jugadores 30′ cada uno
@@ -1522,7 +1526,7 @@ function autoReview(pls, GS, firstOff) {
         if (q === sl.pos || cnt(q) >= POS_MAX[q] || cnt(sl.pos) <= MINC[sl.pos]) continue;
         const oldPos = sl.pos, oldEs = sl.es, ing = inG(G);
         let done = false;
-        for (const c of pls) { if (done) break; if (c.pos !== q || ing.has(c.pid) || susp(c, G) || !(c.ent || c.tit)) continue; if (test(() => { sl.pos = q; sl.es = [{ p: c, m: 90 }]; }, () => { sl.pos = oldPos; sl.es = oldEs; })) { improved = true; done = true; } }
+        for (const c of pls) { if (done) break; if (c.pos !== q || ing.has(c.pid) || susp(c, G)) continue; if (test(() => { sl.pos = q; sl.es = [{ p: c, m: 90 }]; }, () => { sl.pos = oldPos; sl.es = oldEs; })) { improved = true; done = true; } }
       }
     }
     // intercambios entre partidos (misma posición)
@@ -1569,7 +1573,7 @@ function autoRun() {
     const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
     return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
-  const tot = {}; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
+  const tot = { ...AUTO_MINS0 }; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
   pls.filter(p => !p.ent && p.tit && (tot[p.pid] || 0) > 180).forEach(p => notes.push(`${p.name} juega ${tot[p.pid]}′ (más de 180′): no hay suficientes jugadores de ${p.pos} para repartir`));
   pls.filter(p => p.ent && !p.inj && autoOk(p, p.pos) && (tot[p.pid] || 0) > 0).forEach(p => { const r = ev.find(x => x.p === p); if (r && r.pct >= r.req && (tot[p.pid] || 0) > 150) notes.push(`${p.name} (ENT) juega ${tot[p.pid]}′, más de lo mínimo: los puestos de ${p.pos} no se pueden cubrir de otra forma`); });
   const sumRows = ev.slice().sort((a, b) => (b.p.ent ? 1 : 0) - (a.p.ent ? 1 : 0) || a.p.name.localeCompare(b.p.name, "es")).map(r => `<tr class="${r.pct < r.req - 1e-9 ? "no" : "ok"}"><td class="l">${esc(r.p.name)}</td><td>${r.p.ent ? "ENT" : "Titular"}</td><td>${r.p.pos}</td><td>${tot[r.p.pid] || 0}′</td><td>${autoFmt.format(r.pct)} %</td><td>${r.req} %</td><td>${r.pct < r.req - 1e-9 ? "✗" : "✓"}</td></tr>`).join("");

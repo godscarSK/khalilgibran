@@ -371,3 +371,8 @@ Qué tener en cuenta:
 ## v62 — Intercambiar alineaciones y «Ya jugado» en AUTO
 - Cada alineación de titulares tiene un selector «Intercambiar…» que cambia todos sus jugadores (puestos, posiciones y minutos) con los de otra alineación; rival, fecha y tipo (Liga/Copa/Amistoso) se quedan en su partido. Para deshacerlo, se vuelve a intercambiar.
 - AUTO: se quita la columna de minutos; el panel de partidos tiene la columna «Ya jugado». Un partido ya jugado no se recalcula ni se modifica: el algoritmo cuenta los minutos de su alineación guardada (con el peso Oficial/Amistoso del partido) y reparte solo los partidos restantes. La marca queda guardada en el navegador; recuerda desmarcarla la semana siguiente.
+
+## v63 — AUTO: minutos totales de la semana y edad
+- «Resumen de porcentajes»: la columna Minutos suma toda la semana, incluidos los partidos marcados «Ya jugado».
+- La edad de los jugadores se lee ahora de `characteristics.age` (antes podía quedar vacía y el algoritmo suponía 30 años para todos, por lo que no daba última prioridad a los más viejos).
+- La revisión puede reemplazar un puesto por un EXT al cambiar de formación, y las advertencias del informe se calculan sobre el resultado final (puestos fuera de orden, lesionados, EXT de Corner Tactic).
