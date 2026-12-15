@@ -226,6 +226,8 @@ dialog.dlg {
 .autot { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 10px; }
 .autot th, .autot td { padding: 4px 8px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; position: static; }
 .autot th.l, .autot td.l { text-align: left; }
+#autoHead th { cursor: pointer; user-select: none; } #autoHead th:hover { color: var(--accent, #1d4ed8); }
+.adot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-left: 5px; vertical-align: baseline; box-shadow: 0 0 0 1px rgba(128,128,128,.55); } .adot.x { background: #000; } .adot.e { background: #1ec8c8; }
 .autot input[type=number] { width: 5rem; min-height: 30px; } .autot select { min-height: 30px; }
 .autowrap { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 10px; }
 .autowrap thead th { position: sticky; top: 0; background: var(--panel); }
@@ -527,7 +529,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <p class="hint">Indica qué partidos se juegan y la prioridad de cada uno; ajusta la posición, los minutos de la semana y si puede ser titular. Después pulsa «Calcular»: verás la sugerencia y solo se aplica si pulsas «Aplicar».</p>
   <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th><th title="Si el partido ya se jugó, se usa su alineación guardada y solo se completan los demás">Ya jugado</th></tr></thead><tbody id="autoGames"></tbody></table>
   <div class="ages" id="autoFilt" role="group" aria-label="Filtrar por marca"></div>
-  <div class="autowrap"><table class="autot"><thead><tr><th class="l">Jugador</th><th>Marca</th><th>Posición</th><th>Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
+  <div class="autowrap"><table class="autot"><thead id="autoHead"><tr><th class="l" data-as="name" tabindex="0">Jugador</th><th data-as="mark" tabindex="0">Marca</th><th data-as="pos" tabindex="0">Posición</th><th data-as="tit" tabindex="0">Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
   <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoApply" type="button" disabled>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
 </dialog>
@@ -1295,9 +1297,9 @@ const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", 
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
 const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
 const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 71, AUTO_STINT = 22, AUTO_DEFMIN = 360;
-const autoCfg = { filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
+const autoCfg = { sort: { k: "", d: 1 }, filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
 let autoRes = null;
-try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
+try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.sort = c.sort && typeof c.sort.k === "string" ? { k: c.sort.k, d: c.sort.d === -1 ? -1 : 1 } : autoCfg.sort; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
 const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify(autoCfg)); } catch {} };
 const autoCode = pid => PLAN_CODE[entPlan.get(String(pid))];
 function autoPlayers() {
@@ -1582,13 +1584,21 @@ function autoReview(pls, GS, firstOff) {
 }
 function autoBuild(G, pls) {
   const { g, slots } = G;
-  const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], num = new Array(11).fill(null), defer = [];
+  const num = new Array(11).fill(null);
   slots.forEach(s => { s.done = false; });
-  const gk = slots.find(s => s.pos === "GK"); if (gk) { num[0] = gk; free.splice(free.indexOf(0), 1); gk.done = true; }   // el arquero siempre es el número 1
-  // Corner Tactic: los puestos 2 a 5 son, en este orden de preferencia, EXT, titulares y solo si es necesario entrenables
-  if (g.mode === "CT") slots.filter(s => !s.done).sort((a, b) => (b.ex ? 1 : 0) - (a.ex ? 1 : 0) || a.es.filter(e => e.p.ent).length - b.es.filter(e => e.p.ent).length).slice(0, 4).forEach((s, n) => { num[n + 1] = s; free.splice(free.indexOf(n + 1), 1); s.done = true; });
-  slots.filter(s => !s.done).sort((a, b) => SLOT_POS_OPTS.indexOf(a.pos) - SLOT_POS_OPTS.indexOf(b.pos)).forEach(s => { const ix = free.find(i => BASE_POS[i] === s.pos); if (ix === undefined) defer.push(s); else { num[ix] = s; free.splice(free.indexOf(ix), 1); } });
-  defer.forEach(s => { num[free.shift()] = s; });
+  const put = (i, sl) => { num[i] = sl; sl.done = true; };
+  const gk = slots.find(s => s.pos === "GK"); if (gk) put(0, gk);   // el arquero siempre es el número 1
+  const isFree = i => num[i] === null;
+  const nEnt = sl => sl.es.filter(e => e.p.ent).length, score = sl => (sl.ex ? -1 : 0) + nEnt(sl);   // menor = más apto para los números 2 a 5 de Corner Tactic
+  if (g.mode === "CT") {
+    // Corner Tactic: 2 = defensa, 4 = medio, 5 = delantero, 3 = cualquiera; ahí se prefieren EXT y titulares (los entrenables van en 6 a 11)
+    [[1, "DEF"], [3, "MID"], [4, "ATT"]].forEach(([i, pos]) => { const c = slots.filter(s => !s.done && s.pos === pos).sort((a, b) => score(a) - score(b))[0]; if (c) put(i, c); });
+    const c3 = slots.filter(s => !s.done && s.pos !== "GK").sort((a, b) => score(a) - score(b))[0]; if (c3) put(2, c3);
+  }
+  // resto: defensas en 2, 3, 4, 7, 5; delanteros en 11, 10, 9; medios en los números que quedan
+  const ORD = { DEF: [1, 2, 3, 6, 4], ATT: [10, 9, 8] };
+  ["DEF", "ATT"].forEach(pos => slots.filter(s => !s.done && s.pos === pos).forEach(s => { const i = ORD[pos].find(isFree); if (i !== undefined) put(i, s); }));
+  slots.filter(s => !s.done).forEach(s => { const i = [...Array(11).keys()].find(isFree); if (i !== undefined) put(i, s); });
   const P = BASE_POS.slice();
   const Sx = num.map((s, i) => !s ? [] : (P[i] = s.pos, s.es.map((e, k) => ({ p: e.p.pid, m: s.es.length === 1 ? "" : (k === 0 || s.es.length > 2) ? String(e.m) : "" }))));
   return { s: Sx, p: P, k: g.k, filled: slots.length, subs: slots.reduce((a, s) => a + s.es.length - 1, 0) };
@@ -1609,7 +1619,7 @@ function autoRun() {
   const bad = ev.filter(r => r.pct < r.req - 1e-9);
   const lines = games.map((g, i) => {
     const pl = plans[i]; if (!pl) return g.on && g.done ? `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ya jugado</small></h3><p>Se usa la alineación guardada.</p></section>` : "";
-    const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
+    const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; const dot = k => { const q = byPid.get(es[k].p) || {}; return q.ent ? '<span class="adot e" title="Entrenable"></span>' : q.mark === "EXT" ? '<span class="adot x" title="Extra"></span>' : ""; }; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))}${dot(k)} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
     return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
   const tot = { ...AUTO_MINS0 }; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
@@ -1627,6 +1637,9 @@ function renderAuto() {
   const pls = autoPlayers();
   $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td><td><input type="checkbox" data-ag="done" data-i="${i}"${g.done ? " checked" : ""} aria-label="Ya jugado"></td></tr>`; }).join("");
   $("#autoFilt").innerHTML = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"].map(m => `<button type="button" data-af="${m}" aria-pressed="${!autoCfg.filt.length || autoCfg.filt.includes(m)}">${m}</button>`).join("");
+  const so = autoCfg.sort, MK = ["GK", "DEF", "MID", "ATT", "ENT", "EXT", ""], keyOf = { name: p => p.name, mark: p => MK.indexOf(p.mark), pos: p => SLOT_POS_OPTS.indexOf(p.pos), tit: p => p.tit ? 1 : 0 };
+  if (so.k && keyOf[so.k]) pls.sort((a, b) => { const x = keyOf[so.k](a), y = keyOf[so.k](b); return (typeof x === "string" ? x.localeCompare(y, "es") : x - y) * so.d || a.name.localeCompare(b.name, "es"); });
+  document.querySelectorAll("#autoHead th").forEach(th => { th.querySelector(".sa")?.remove(); if (th.dataset.as === so.k) th.insertAdjacentHTML("beforeend", `<span class="sa"> ${so.d === 1 ? "▲" : "▼"}</span>`); });
   $("#autoRows").innerHTML = pls.filter(p => !autoCfg.filt.length || autoCfg.filt.includes(p.mark)).map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}${p.age !== null ? ` <small>${p.age}a</small>` : ""}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td></tr>`; }).join("");
   $("#autoUndo").hidden = !localStorage.getItem(AUTO_UNDO);
 }
@@ -1655,6 +1668,9 @@ function autoWire() {
   $("#autoRun").addEventListener("click", autoRun);
   $("#autoApply").addEventListener("click", autoApply);
   $("#autoUndo").addEventListener("click", autoUndo);
+  const sortBy = ev => { const th = ev.target.closest("#autoHead th[data-as]"); if (!th) return; const k = th.dataset.as; autoCfg.sort = autoCfg.sort.k === k ? { k, d: -autoCfg.sort.d } : { k, d: 1 }; autoSave(); renderAuto(); };
+  $("#autoHead").addEventListener("click", sortBy);
+  $("#autoHead").addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sortBy(ev); } });
   $("#autoFilt").addEventListener("click", ev => {
     const b = ev.target.closest("button[data-af]"); if (!b) return; const m = b.dataset.af, all = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"];
     const cur = autoCfg.filt.length ? new Set(autoCfg.filt) : new Set(all);

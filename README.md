@@ -381,3 +381,9 @@ Qué tener en cuenta:
 - Titulares: el mínimo de Formación pasa a 70 % (antes 90 %); si no alcanza para todos, los más viejos quedan primero bajo el mínimo.
 - Entrenables: pesa más jugar lo mínimo posible (hasta 25′ de margen). La revisión incorpora «traslados» (un jugador pasa de un puesto a otro de su posición en otro partido y otro cubre el hueco) y una búsqueda iterada con perturbaciones, lo que permite armar grupos de 3 entrenables que se turnan 30′ cada uno, como en una alineación hecha a mano.
 - Prueba con la alineación real del usuario (3 amistosos con Corner Tactic): todos los entrenables quedan en 120–122′.
+
+## v65 — AUTO: numeración, círculos y tabla ordenable
+- Numeración fuera de Corner Tactic: GK 1; defensas en 2, 3, 4, 7 y 5 (en ese orden); delanteros en 11, 10 y 9; medios en los números restantes.
+- Corner Tactic: defensa en 2, medio en 4, delantero en 5 y cualquier orden en 3, con preferencia por EXT y titulares; los entrenables van en 6 a 11 (solo ocupan 2–5 si es inevitable).
+- Resultado de AUTO: círculo negro junto a los jugadores EXT y turquesa junto a los entrenables.
+- Tabla de jugadores de AUTO: se ordena tocando el encabezado (Jugador, Marca, Posición, Titular; de menor a mayor y, al tocar de nuevo, a la inversa). El orden se guarda.
