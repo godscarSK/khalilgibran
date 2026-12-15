@@ -387,3 +387,9 @@ Qué tener en cuenta:
 - Corner Tactic: defensa en 2, medio en 4, delantero en 5 y cualquier orden en 3, con preferencia por EXT y titulares; los entrenables van en 6 a 11 (solo ocupan 2–5 si es inevitable).
 - Resultado de AUTO: círculo negro junto a los jugadores EXT y turquesa junto a los entrenables.
 - Tabla de jugadores de AUTO: se ordena tocando el encabezado (Jugador, Marca, Posición, Titular; de menor a mayor y, al tocar de nuevo, a la inversa). El orden se guarda.
+
+## v66 — AUTO: prioridad según el tipo de partido
+- Un solo partido «Titulares»: prioridad absoluta a los titulares; los entrenables solo juegan ahí si no hay titular ni EXT para el puesto.
+- Dos o más partidos «Titulares»: siguen priorizando titulares, pero los entrenables pueden entrar al comienzo del partido y ser relevados por un titular (en los cambios, el entrenable siempre figura primero).
+- Un solo partido «Entrenables»: se le asignan tantos entrenables como sea posible (cada uno con lo que necesita).
+- Un solo partido «Corner Tactic»: se trata como el partido para los entrenables (mismo criterio), manteniendo la numeración 2–5 para titulares/EXT.
