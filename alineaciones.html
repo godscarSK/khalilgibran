@@ -1286,7 +1286,7 @@ function renderEntBox() {
   box.innerHTML = rows.length ? `<h2 class="enth">ENTRENAMIENTO</h2><ul>${rows.map(r => `<li${PLAN_CODE[r.plan] && r.plan ? ` data-t="${PLAN_CODE[r.plan]}"` : ""}><span class="en">${esc(r.n)}</span><span class="es">-</span><span class="ep">${r.plan === undefined ? "sin datos" : esc(r.plan || "Sin plan")}</span></li>`).join("")}</ul>` : "";
 }
 /* ─────────────── AUTO: sugerencia de alineaciones de la semana ───────────────
-   Reglas: ENT ≥ 96 % de Entrenamiento Avanzado (base ≥ 92) y titulares ≥ 90 % de Formación (base ≥ 90); formación 4-4-2 (DEF 2, 3, 4 y 7;
+   Reglas: ENT ≥ 96 % de Entrenamiento Avanzado (base ≥ 92) y titulares ≥ 70 % de Formación (base ≥ 70); formación 4-4-2 (DEF 2, 3, 4 y 7;
    MID 5, 6, 8 y 11; ATT 9 y 10) que solo cambia de posición si hace falta, con máximo 1 GK, 5 DEF, 5 MID y 3 ATT por partido; máximo 5 cambios por
    partido; un ENT sin marca de titular juega solo los primeros 22′ y lo releva un titular de su misma posición; en Corner Tactic los puestos 2 a 5
    son EXT y el resto ENT. El cálculo es voraz, partido a partido (de viernes a miércoles), y después se informa lo que no logra cumplir. */
@@ -1294,7 +1294,7 @@ const AUTO_KEY = "equipo:auto", AUTO_UNDO = "equipo:autoundo";
 const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", "ATT", "MID"];
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
 const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
-const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 90, AUTO_STINT = 22, AUTO_DEFMIN = 360;
+const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 71, AUTO_STINT = 22, AUTO_DEFMIN = 360;
 const autoCfg = { filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
 let autoRes = null;
 try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
@@ -1476,7 +1476,7 @@ function autoCost(pls, GS, firstOff) {
     if (tgt && !p.inj && autoOk(p, p.pos)) {
       const short = Math.max(0, tgt - b);
       if (short > 0.01) { anyShort = true; const wt = p.ent ? 4 : 1 + Math.max(0, 45 - (p.age ?? 30)) / 30; cost += wt * (20000 + 3000 * short); }
-      else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 8 * Math.max(0, b - tgt);
+      else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 25 * Math.max(0, b - tgt);
     } else if (p.ent && !p.inj) cost += 100 * m;
     if (!p.ent && p.tit && m > 180) cost += 3000 * (m - 180);
     if (!p.ent) cost += 0.04 * m * m;
@@ -1503,7 +1503,8 @@ function autoReview(pls, GS, firstOff) {
   const subsOf = G => G.slots.reduce((a, s) => a + s.es.length - 1, 0);
   const inG = G => new Set(G.slots.flatMap(s => s.es.map(e => e.p.pid)));
   const test = (apply, undo) => { apply(); const c = autoCost(pls, GS, firstOff); if (c < best - 1e-6) { best = c; return true; } undo(); return false; };
-  for (let sweep = 0; sweep < 40; sweep++) {
+  const t0 = Date.now();
+  const climb = () => { for (let sweep = 0; sweep < 40 && Date.now() - t0 < 14000; sweep++) {
     let improved = false;
     for (const G of GS) {
       for (const sl of G.slots) {
@@ -1516,6 +1517,26 @@ function autoReview(pls, GS, firstOff) {
           if (test(() => { sl.es.push({ p: c, m: 0 }); }, () => { sl.es.pop(); })) improved = true;
         }
         for (let k = sl.es.length - 1; k >= 0 && sl.es.length > 1; k--) { const rm = sl.es[k]; if (test(() => { sl.es.splice(k, 1); }, () => { sl.es.splice(k, 0, rm); })) improved = true; }
+      }
+    }
+    // traslado: un jugador pasa de su puesto a otro de la misma posición en otro partido (p. ej. tres entrenables que se turnan en un puesto);
+    // si su puesto original queda vacío, lo ocupa otro jugador de esa posición
+    for (const GA of GS) for (const A of GA.slots) for (let k = 0; k < A.es.length; k++) {
+      const e = A.es[k]; if (!e) break; const p = e.p;
+      for (const GB of GS) {
+        if (GB === GA || inG(GB).has(p.pid) || susp(p, GB)) continue;
+        for (const B of GB.slots) {
+          if (B.pos !== p.pos || B.es.length >= 3 || subsOf(GB) >= 5 || B.ex || B.es.some(x => !x.p.ent && !x.p.tit) || (!p.ent && !p.tit)) continue;
+          const alone = A.es.length === 1, ingA = inG(GA);
+          const reps = alone ? pls.filter(c => c !== p && c.pos === A.pos && !ingA.has(c.pid) && !susp(c, GA)) : [null];
+          let ok = false;
+          for (const c of reps) {
+            if (ok) break;
+            const keep = A.es.slice();
+            if (test(() => { if (c) A.es = [{ p: c, m: 90 }]; else A.es = A.es.filter(x => x !== e); B.es.push({ p, m: 0 }); }, () => { A.es = keep; B.es.pop(); })) { improved = true; ok = true; }
+          }
+          if (ok) break;
+        }
       }
     }
     // cambio de formación: un puesto pasa a otra posición (respetando 1 GK, mín. 3 DEF/3 MED/1 DEL y máx. 5/5/3) con un jugador de esa posición
@@ -1538,7 +1559,25 @@ function autoReview(pls, GS, firstOff) {
       }
     }
     if (!improved) break;
+  } };
+  climb();
+  // búsqueda iterada: pequeñas perturbaciones al azar (siempre las mismas) y nueva mejora; se conserva lo mejor
+  const snap = () => GS.map(G => G.slots.map(sl => ({ pos: sl.pos, ps: sl.es.map(e => e.p) })));
+  const restore = sn => GS.forEach((G, gi) => G.slots.forEach((sl, k) => { sl.pos = sn[gi][k].pos; sl.es = sn[gi][k].ps.map(p => ({ p, m: 0 })); }));
+  let bestSnap = snap(), bestCost = best, seed = 20261214;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let it = 0; it < 40 && Date.now() - t0 < 9000; it++) {
+    for (let n = 0; n < 3; n++) {
+      const G = GS[Math.floor(rnd() * GS.length)], sl = G.slots[Math.floor(rnd() * G.slots.length)]; if (sl.ex) continue;
+      const ing = inG(G), cands = pls.filter(c => !ing.has(c.pid) && !susp(c, G) && c.pos === sl.pos && !c.inj && (sl.es.length <= 1 || c.ent || c.tit)); if (!cands.length) continue;
+      const c = cands[Math.floor(rnd() * cands.length)];
+      if (sl.es.length && rnd() < 0.5) sl.es[Math.floor(rnd() * sl.es.length)].p = c;
+      else if (sl.es.length < 3 && subsOf(G) < 5 && (c.ent || c.tit) && !sl.es.some(e => !e.p.ent && !e.p.tit)) sl.es.push({ p: c, m: 0 });
+    }
+    best = autoCost(pls, GS, firstOff); climb();
+    if (best < bestCost - 1e-6) { bestCost = best; bestSnap = snap(); } else { restore(bestSnap); best = bestCost; }
   }
+  restore(bestSnap);
   autoMinutes(GS, {});
 }
 function autoBuild(G, pls) {
@@ -1558,7 +1597,7 @@ function autoBuild(G, pls) {
 function autoEvaluate(pls, plans) {
   const bak = lu;
   lu = bak.map((L, i) => plans[i] ? { ...L, s: plans[i].s.map(es => es.map(e => ({ ...e }))), p: plans[i].p.slice(), k: plans[i].k } : L);
-  try { return pls.filter(p => autoTarget(p) > 0).map(p => ({ p, pct: p.ent ? advPct(p.pid).pct : formPct(p.pid), req: p.ent ? 96 : 90 })); }
+  try { return pls.filter(p => autoTarget(p) > 0).map(p => ({ p, pct: p.ent ? advPct(p.pid).pct : formPct(p.pid), req: p.ent ? 96 : 70 })); }
   finally { lu = bak; }
 }
 const autoFmt = new Intl.NumberFormat("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

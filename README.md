@@ -376,3 +376,8 @@ Qué tener en cuenta:
 - «Resumen de porcentajes»: la columna Minutos suma toda la semana, incluidos los partidos marcados «Ya jugado».
 - La edad de los jugadores se lee ahora de `characteristics.age` (antes podía quedar vacía y el algoritmo suponía 30 años para todos, por lo que no daba última prioridad a los más viejos).
 - La revisión puede reemplazar un puesto por un EXT al cambiar de formación, y las advertencias del informe se calculan sobre el resultado final (puestos fuera de orden, lesionados, EXT de Corner Tactic).
+
+## v64 — AUTO: titulares 70 %, entrenables al mínimo y búsqueda más profunda
+- Titulares: el mínimo de Formación pasa a 70 % (antes 90 %); si no alcanza para todos, los más viejos quedan primero bajo el mínimo.
+- Entrenables: pesa más jugar lo mínimo posible (hasta 25′ de margen). La revisión incorpora «traslados» (un jugador pasa de un puesto a otro de su posición en otro partido y otro cubre el hueco) y una búsqueda iterada con perturbaciones, lo que permite armar grupos de 3 entrenables que se turnan 30′ cada uno, como en una alineación hecha a mano.
+- Prueba con la alineación real del usuario (3 amistosos con Corner Tactic): todos los entrenables quedan en 120–122′.
