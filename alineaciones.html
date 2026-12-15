@@ -1484,9 +1484,9 @@ function autoCost(pls, GS, firstOff) {
       else if (p.ent) cost += 100 * Math.max(0, b - tgt - AUTO_EXC * 1.04) + 25 * Math.max(0, b - tgt);
     } else if (p.ent && !p.inj) cost += 100 * m;
     if (!p.ent && p.tit && m > 180) cost += 3000 * (m - 180);
-    if (!p.ent) cost += 0.04 * m * m;
+    if (!p.ent) cost += 0.002 * m * m;   // los titulares pueden jugar hasta 180′: solo un leve reparto equitativo
   }
-  for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += (anyShort ? 6 : 2) * (mins[p.pid] || 0);
+  for (const p of pls) if (!p.ent && !p.tit && !p.inj) cost += 30 * (mins[p.pid] || 0);   // un EXT solo entra si no hay titular disponible
   GS.forEach(G => {
     let sb = 0;
     G.slots.forEach(sl => {
@@ -1499,7 +1499,7 @@ function autoCost(pls, GS, firstOff) {
         else if (G.prio === "T2") cost += (n === 2 && !sl.es.some(o => o !== e && o.p.ent) ? 10 : 800) * e.m;   // dos o más: el entrenable solo entra al comienzo, relevado por un titular
         else if (G.prio === "E1") cost -= 600;                                    // único partido de entrenables / Corner Tactic: tantos entrenables como se pueda
       });
-      sl.es.forEach(e => { if (e.p.pos !== sl.pos) cost += 1e5; if (e.p.susp && G.gi === firstOff) cost += 1e6; if (sl.ex && !anyShort && (e.p.ent || e.p.tit)) cost += 20 * e.m; });
+      sl.es.forEach(e => { if (e.p.pos !== sl.pos) cost += 1e5; if (e.p.susp && G.gi === firstOff) cost += 1e6; if (sl.ex && !anyShort && (e.p.ent || e.p.tit)) cost += 45 * e.m; });
     });
     cost += 4 * sb * sb;
   });

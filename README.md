@@ -393,3 +393,7 @@ Qué tener en cuenta:
 - Dos o más partidos «Titulares»: siguen priorizando titulares, pero los entrenables pueden entrar al comienzo del partido y ser relevados por un titular (en los cambios, el entrenable siempre figura primero).
 - Un solo partido «Entrenables»: se le asignan tantos entrenables como sea posible (cada uno con lo que necesita).
 - Un solo partido «Corner Tactic»: se trata como el partido para los entrenables (mismo criterio), manteniendo la numeración 2–5 para titulares/EXT.
+
+## v67 — AUTO: los titulares ya no minimizan minutos
+- Se elimina el castigo por minutos de los titulares (quedaba un reparto equitativo fuerte que hacía preferir a un EXT antes que un segundo partido de un titular). Ahora solo se aplica el tope de 180′ semanales y un reparto equitativo muy leve.
+- Un EXT cuesta mucho más que cualquier titular dentro de su tope, por lo que solo entra si no hay titular disponible (tope de 180′, posición o lesión/suspensión). La minimización de minutos es exclusiva de los entrenables.
