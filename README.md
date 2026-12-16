@@ -401,3 +401,6 @@ Qué tener en cuenta:
 ## v68 — Contador de posiciones y arquero titular
 - Bajo el título de cada alineación aparecen cuatro círculos (GK, DEF, MID, ATT, con el color de cada posición) con el número de titulares iniciales de esa posición (los sustitutos no cuentan). Si una posición supera su máximo (1 GK, 5 DEF, 5 MID, 3 ATT) aparece un «!» rojo junto a su círculo.
 - AUTO: los titulares prefieren los partidos con prioridad Titulares (y se evitan en el único partido de Entrenables), de modo que el arquero titular juega en los partidos de titulares.
+
+## v69 — AUTO: botón Copiar
+- Botón «Copiar» (se habilita tras «Calcular»): copia al portapapeles un texto con los partidos y sus prioridades, la lista de jugadores (marca, orden, titular, edad, estado), el resumen de porcentajes, los avisos y las alineaciones calculadas, para compartirlo.
