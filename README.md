@@ -404,3 +404,8 @@ Qué tener en cuenta:
 
 ## v69 — AUTO: botón Copiar
 - Botón «Copiar» (se habilita tras «Calcular»): copia al portapapeles un texto con los partidos y sus prioridades, la lista de jugadores (marca, orden, titular, edad, estado), el resumen de porcentajes, los avisos y las alineaciones calculadas, para compartirlo.
+
+## v70 — Lesionados/suspendidos en AUTO, posiciones al intercambiar y mejora del algoritmo
+- AUTO: panel «Lesionados y suspendidos» con la opción «Incluir en las alineaciones» para cada uno (por defecto los lesionados no juegan y los suspendidos no juegan el próximo partido oficial). La elección se guarda y se olvida cuando el jugador deja de estar lesionado/suspendido.
+- Alineaciones: al intercambiar dos titulares (entre números de una misma alineación o entre alineaciones), cada uno conserva su posición (GK/DEF/MID/ATT), es decir, también se intercambian las posiciones de los números.
+- Algoritmo: nuevo movimiento de «traslado con relevo» (un jugador deja un partido y ocupa el puesto de otro —p. ej. un EXT— en otro partido), lo que elimina sustituciones innecesarias como la de Sabat/Saavedra.

@@ -529,6 +529,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <h2 id="autoTitle">AUTO — alineaciones de la semana</h2>
   <p class="hint">Indica qué partidos se juegan y la prioridad de cada uno; ajusta la posición, los minutos de la semana y si puede ser titular. Después pulsa «Calcular»: verás la sugerencia y solo se aplica si pulsas «Aplicar».</p>
   <table class="autot" id="autoGamesT"><thead><tr><th class="l">Partido</th><th>Tipo</th><th>Prioridad</th><th title="Si el partido ya se jugó, se usa su alineación guardada y solo se completan los demás">Ya jugado</th></tr></thead><tbody id="autoGames"></tbody></table>
+  <div id="autoUnav"></div>
   <div class="ages" id="autoFilt" role="group" aria-label="Filtrar por marca"></div>
   <div class="autowrap"><table class="autot"><thead id="autoHead"><tr><th class="l" data-as="name" tabindex="0">Jugador</th><th data-as="mark" tabindex="0">Marca</th><th data-as="pos" tabindex="0">Posición</th><th data-as="tit" tabindex="0">Titular</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
@@ -1300,9 +1301,9 @@ const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", 
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
 const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
 const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 71, AUTO_STINT = 22, AUTO_DEFMIN = 360;
-const autoCfg = { sort: { k: "", d: 1 }, filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
+const autoCfg = { inc: {}, sort: { k: "", d: 1 }, filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
 let autoRes = null;
-try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.sort = c.sort && typeof c.sort.k === "string" ? { k: c.sort.k, d: c.sort.d === -1 ? -1 : 1 } : autoCfg.sort; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
+try { const c = JSON.parse(localStorage.getItem(AUTO_KEY)); if (c) { autoCfg.rows = c.rows || {}; autoCfg.inc = c.inc && typeof c.inc === "object" ? c.inc : {}; autoCfg.sort = c.sort && typeof c.sort.k === "string" ? { k: c.sort.k, d: c.sort.d === -1 ? -1 : 1 } : autoCfg.sort; autoCfg.filt = Array.isArray(c.filt) ? c.filt.filter(x => typeof x === "string") : []; (c.games || []).slice(0, 4).forEach((g, i) => { autoCfg.games[i] = { on: g.on !== false, done: !!g.done, k: "C", mode: AUTO_MODES.some(m => m[0] === g.mode) ? g.mode : "T" }; }); } } catch {}
 const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify(autoCfg)); } catch {} };
 const autoCode = pid => PLAN_CODE[entPlan.get(String(pid))];
 function autoPlayers() {
@@ -1316,7 +1317,7 @@ function autoPlayers() {
     }
     const min = saved.min !== undefined && saved.min !== "" && Number.isFinite(Number(saved.min)) ? Math.max(0, Number(saved.min)) : AUTO_DEFMIN;
     const tit = typeof saved.tit === "boolean" ? saved.tit : SLOT_POS_OPTS.includes(mark);
-    return { pid: p.pid, name: p.label, mark, ent, pos, min, tit, inj: p.injury > 0, susp: !!p.red, age: Number.isFinite(p.age) ? p.age : null };
+    return { pid: p.pid, name: p.label, mark, ent, pos, min, tit, inj: p.injury > 0 && !autoCfg.inc[p.pid], susp: !!p.red && !autoCfg.inc[p.pid], age: Number.isFinite(p.age) ? p.age : null };
   }).sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 // ¿Los minutos de este jugador en esa posición cuentan para su porcentaje?
@@ -1554,6 +1555,29 @@ function autoReview(pls, GS, firstOff) {
         }
       }
     }
+    // traslado con relevo: un jugador deja su puesto (o es reemplazado ahí) y ocupa el lugar de otro en otro partido (p. ej. un titular que pasa a cubrir un puesto de EXT)
+    for (const GA of GS) for (const A of GA.slots) for (let k = 0; k < A.es.length; k++) {
+      const e = A.es[k]; if (!e) break; const p = e.p;
+      for (const GB of GS) {
+        if (GB === GA || inG(GB).has(p.pid) || susp(p, GB)) continue;
+        for (const B of GB.slots) {
+          if (B.pos !== p.pos || B.ex) continue;
+          for (let kk = 0; kk < B.es.length; kk++) {
+            if (B.es.length > 1 && !(p.ent || p.tit)) continue;
+            const oldB = B.es[kk].p; if (oldB === p) continue;
+            const alone = A.es.length === 1, ingA = inG(GA);
+            const reps = alone ? pls.filter(c => c !== p && c.pos === A.pos && !ingA.has(c.pid) && !susp(c, GA)) : [null];
+            let ok = false;
+            for (const c of reps) {
+              if (ok) break;
+              const keep = A.es.slice();
+              if (test(() => { if (c) A.es = [{ p: c, m: 90 }]; else A.es = A.es.filter(x => x !== e); B.es[kk].p = p; }, () => { A.es = keep; B.es[kk].p = oldB; })) { improved = true; ok = true; }
+            }
+            if (ok) break;
+          }
+        }
+      }
+    }
     // cambio de formación: un puesto pasa a otra posición (respetando 1 GK, mín. 3 DEF/3 MED/1 DEL y máx. 5/5/3) con un jugador de esa posición
     for (const G of GS) for (const sl of G.slots) {
       if (sl.ex || sl.pos === "GK") continue;
@@ -1653,7 +1677,7 @@ function autoText() {
   const L = [`AUTO — ${new Date().toLocaleString("es-CL")}`, "", "PARTIDOS"];
   games.forEach((g, i) => L.push(`${g.name} (${LINEUPS[i].day}): ${!g.on ? "no incluido" : g.done ? "ya jugado" : (g.k === "A" ? "Amistoso" : "Oficial") + " · " + AUTO_MODES.find(m => m[0] === g.mode)[1]}`));
   L.push("", "JUGADORES (marca | orden | titular | edad | estado)");
-  pls.slice().sort((a, b) => MKORD(a.mark) - MKORD(b.mark) || a.name.localeCompare(b.name, "es")).forEach(p => L.push(`${p.name} | ${p.mark || "—"} | ${p.pos} | ${p.tit ? "sí" : "no"} | ${p.age ?? "?"} | ${p.inj ? "lesionado" : p.susp ? "suspendido" : "-"}`));
+  pls.slice().sort((a, b) => MKORD(a.mark) - MKORD(b.mark) || a.name.localeCompare(b.name, "es")).forEach(p => L.push(`${p.name} | ${p.mark || "—"} | ${p.pos} | ${p.tit ? "sí" : "no"} | ${p.age ?? "?"} | ${p.inj ? "lesionado" : p.susp ? "suspendido" : (autoCfg.inc[p.pid] ? "incluido (estaba lesionado/suspendido)" : "-")}`));
   const tot = { ...AUTO_MINS0 }; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
   L.push("", "RESUMEN (jugador | tipo | orden | minutos semana | porcentaje | exige)");
   ev.slice().sort((a, b) => (b.p.ent ? 1 : 0) - (a.p.ent ? 1 : 0) || a.p.name.localeCompare(b.p.name, "es")).forEach(r => L.push(`${r.p.name} | ${r.p.ent ? "ENT" : "Titular"} | ${r.p.pos} | ${tot[r.p.pid] || 0}′ | ${r.pct.toFixed(1)}% | ${r.req}% | ${r.pct < r.req - 1e-9 ? "NO CUMPLE" : "ok"}`));
@@ -1668,6 +1692,9 @@ function autoText() {
 const MKORD = m => { const i = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"].indexOf(m); return i < 0 ? 9 : i; };
 function renderAuto() {
   const pls = autoPlayers();
+  const un = state.players.filter(p => p.injury > 0 || p.red);
+  Object.keys(autoCfg.inc).forEach(pid => { if (!un.some(p => p.pid === pid)) delete autoCfg.inc[pid]; });   // ya no está lesionado/suspendido: se olvida la marca
+  $("#autoUnav").innerHTML = un.length ? `<details class="asumt" open><summary>Lesionados y suspendidos (${un.length})</summary><table class="autot"><thead><tr><th class="l">Jugador</th><th>Estado</th><th title="Lesionado: por defecto no juega. Suspendido: por defecto no juega el próximo partido oficial.">Incluir en las alineaciones</th></tr></thead><tbody>${un.sort((a, b) => a.label.localeCompare(b.label, "es")).map(p => `<tr><td class="l">${esc(p.label)}</td><td>${p.injury > 0 ? "Lesionado" : ""}${p.injury > 0 && p.red ? " y " : ""}${p.red ? "Suspendido" : ""}</td><td><input type="checkbox" data-au="${esc(p.pid)}"${autoCfg.inc[p.pid] ? " checked" : ""} aria-label="Incluir a ${esc(p.label)}"></td></tr>`).join("")}</tbody></table></details>` : "";
   $("#autoGames").innerHTML = LINEUPS.slice(0, NT).map((l, i) => { const g = autoCfg.games[i]; return `<tr><td><label><input type="checkbox" data-ag="on" data-i="${i}"${g.on ? " checked" : ""}> <b>${esc(l.name)}</b> <small>${l.day}</small></label></td><td>${l.ct ? `<select data-ag="k" data-i="${i}"><option value="C"${g.k === "C" ? " selected" : ""}>${l.cl}</option><option value="A"${g.k === "A" ? " selected" : ""}>Amistoso</option></select>` : "Oficial"}</td><td><select data-ag="mode" data-i="${i}">${AUTO_MODES.map(([v, t]) => `<option value="${v}"${g.mode === v ? " selected" : ""}>${t}</option>`).join("")}</select></td><td><input type="checkbox" data-ag="done" data-i="${i}"${g.done ? " checked" : ""} aria-label="Ya jugado"></td></tr>`; }).join("");
   $("#autoFilt").innerHTML = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"].map(m => `<button type="button" data-af="${m}" aria-pressed="${!autoCfg.filt.length || autoCfg.filt.includes(m)}">${m}</button>`).join("");
   const so = autoCfg.sort, MK = ["GK", "DEF", "MID", "ATT", "ENT", "EXT", ""], keyOf = { name: p => p.name, mark: p => MK.indexOf(p.mark), pos: p => SLOT_POS_OPTS.indexOf(p.pos), tit: p => p.tit ? 1 : 0 };
@@ -1710,6 +1737,11 @@ function autoWire() {
   const sortBy = ev => { const th = ev.target.closest("#autoHead th[data-as]"); if (!th) return; const k = th.dataset.as; autoCfg.sort = autoCfg.sort.k === k ? { k, d: -autoCfg.sort.d } : { k, d: 1 }; autoSave(); renderAuto(); };
   $("#autoHead").addEventListener("click", sortBy);
   $("#autoHead").addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sortBy(ev); } });
+  $("#autoUnav").addEventListener("change", ev => {
+    const t = ev.target.closest("[data-au]"); if (!t) return;
+    if (t.checked) autoCfg.inc[t.dataset.au] = true; else delete autoCfg.inc[t.dataset.au];
+    autoSave(); autoRes = null; $("#autoApply").disabled = true; $("#autoCopy").disabled = true; renderAuto();
+  });
   $("#autoFilt").addEventListener("click", ev => {
     const b = ev.target.closest("button[data-af]"); if (!b) return; const m = b.dataset.af, all = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"];
     const cur = autoCfg.filt.length ? new Set(autoCfg.filt) : new Set(all);
@@ -1745,7 +1777,7 @@ function dropEntry(i, j, k, pid) {
   const S = lu[i].s, tgt = S[j][k], ex = findIn(i, pid);
   if (!tgt) { S[j].push(ex ? S[ex.j].splice(ex.k, 1)[0] : { p: pid, m: "" }); }
   else if (ex && ex.j === j && ex.k === k) return false;
-  else if (ex) { const a = S[ex.j][ex.k]; S[ex.j][ex.k] = tgt; S[j][k] = a; }
+  else if (ex) { const a = S[ex.j][ex.k]; S[ex.j][ex.k] = tgt; S[j][k] = a; if (ex.k === 0 && k === 0 && ex.j !== j) { const P = lu[i].p; [P[ex.j], P[j]] = [P[j], P[ex.j]]; } }   // cada titular conserva su posición
   else S[j][k] = { p: pid, m: "" };
   saveLineup(i); return true;
 }
@@ -1803,6 +1835,7 @@ function swapAcross(from, tl, tj, tk) {
   const a = findIn(tl, O.p), b = findIn(from.l, T.p);
   if (a || b) { toast(a ? "Ese jugador ya está en la otra alineación" : "El otro jugador ya está en la alineación de origen"); return false; }
   const p = O.p; O.p = T.p; T.p = p;
+  if (from.k === 0 && tk === 0) { const A = lu[from.l].p, B = lu[tl].p; [A[from.j], B[tj]] = [B[tj], A[from.j]]; }   // cada titular conserva su posición
   saveLineup(from.l); saveLineup(tl); return true;
 }
 let drag = null, suppressClick = false;
