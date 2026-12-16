@@ -294,10 +294,10 @@ select.sp { appearance: none; -webkit-appearance: none; cursor: pointer; font: i
 .cnt.z { background: transparent; color: var(--muted); }
 .cnt.full { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .ptag { flex: none; min-width: 34px; text-align: center; padding: 0 8px; border-radius: 999px; border: 1px solid transparent; font-size: .72rem; font-weight: 700; line-height: 1.5; }
-.ptag[data-v="GK"] { background: #fbefc2; border-color: #c9a227; color: #1b2a41; }
-.ptag[data-v="DEF"] { background: #bfe3c4; border-color: #2f7d3b; color: #1b2a41; }
-.ptag[data-v="MID"] { background: #e3b0bf; border-color: #7b1e3a; color: #1b2a41; }
-.ptag[data-v="ATT"] { background: #b5c3e6; border-color: #1b2a63; color: #1b2a41; }
+.ptag[data-v="GK"], .pc[data-v="GK"] { background: #fbefc2; border-color: #c9a227; color: #1b2a41; }
+.ptag[data-v="DEF"], .pc[data-v="DEF"] { background: #bfe3c4; border-color: #2f7d3b; color: #1b2a41; }
+.ptag[data-v="MID"], .pc[data-v="MID"] { background: #e3b0bf; border-color: #7b1e3a; color: #1b2a41; }
+.ptag[data-v="ATT"], .pc[data-v="ATT"] { background: #b5c3e6; border-color: #1b2a63; color: #1b2a41; }
 .summary { flex: 0 0 auto; min-width: 220px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 .summary .enth { margin: 0 0 4px; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-size: 1.25rem; font-weight: 700; letter-spacing: .02em; }
 :root { --etc-RAP: #1b7fb5; --etc-TEC: #6b3fb5; --etc-PAS: #c2337a; --etc-GK: #9a7a00; --etc-DEF: #c26a0a; --etc-CRE: #c0261f; --etc-ATT: #5f6b73; }
@@ -342,16 +342,16 @@ html.cust-ATT { --etc-ATT: color-mix(in srgb, var(--trc-ATT) 55%, #000); }
 select.ct { font: inherit; font-size: .8rem; min-height: 28px; padding: 0 6px; margin-left: 6px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .ptag[data-v="ENT"] { background: #e6dcf5; border-color: #8a6cc0; color: #1b2a41; }
 .ptag[data-v="EXT"] { background: #d3eef0; border-color: #4aa3ad; color: #1b2a41; }
-:root[data-theme="dark"] .ptag[data-v] { color: #e6edf1; }
-:root[data-theme="dark"] .ptag[data-v="GK"] { background: #4a3f12; } :root[data-theme="dark"] .ptag[data-v="DEF"] { background: #1b4a28; }
-:root[data-theme="dark"] .ptag[data-v="MID"] { background: #4a1626; } :root[data-theme="dark"] .ptag[data-v="ATT"] { background: #172447; }
+:root[data-theme="dark"] .ptag[data-v], :root[data-theme="dark"] .pc[data-v] { color: #e6edf1; }
+:root[data-theme="dark"] .ptag[data-v="GK"], :root[data-theme="dark"] .pc[data-v="GK"] { background: #4a3f12; } :root[data-theme="dark"] .ptag[data-v="DEF"], :root[data-theme="dark"] .pc[data-v="DEF"] { background: #1b4a28; }
+:root[data-theme="dark"] .ptag[data-v="MID"], :root[data-theme="dark"] .pc[data-v="MID"] { background: #4a1626; } :root[data-theme="dark"] .ptag[data-v="ATT"], :root[data-theme="dark"] .pc[data-v="ATT"] { background: #172447; }
 :root[data-theme="dark"] .ptag[data-v="ENT"] { background: #33224f; } :root[data-theme="dark"] .ptag[data-v="EXT"] { background: #17383d; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptag[data-v] { color: #e6edf1; }
-  :root:not([data-theme="light"]) .ptag[data-v="GK"] { background: #4a3f12; } :root:not([data-theme="light"]) .ptag[data-v="DEF"] { background: #1b4a28; }
-  :root:not([data-theme="light"]) .ptag[data-v="MID"] { background: #4a1626; } :root:not([data-theme="light"]) .ptag[data-v="ATT"] { background: #172447; }
+  :root:not([data-theme="light"]) .ptag[data-v="GK"], .pc[data-v="GK"] { background: #4a3f12; } :root:not([data-theme="light"]) .ptag[data-v="DEF"], .pc[data-v="DEF"] { background: #1b4a28; }
+  :root:not([data-theme="light"]) .ptag[data-v="MID"], .pc[data-v="MID"] { background: #4a1626; } :root:not([data-theme="light"]) .ptag[data-v="ATT"], .pc[data-v="ATT"] { background: #172447; }
   :root:not([data-theme="light"]) .ptag[data-v="ENT"] { background: #33224f; } :root:not([data-theme="light"]) .ptag[data-v="EXT"] { background: #17383d; } }
-:root[data-theme="dark"] .ptag[data-v="DEF"] { border-color: #4fa862; } :root[data-theme="dark"] .ptag[data-v="MID"] { border-color: #b03a5a; } :root[data-theme="dark"] .ptag[data-v="ATT"] { border-color: #4a63b5; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptag[data-v="DEF"] { border-color: #4fa862; } :root:not([data-theme="light"]) .ptag[data-v="MID"] { border-color: #b03a5a; } :root:not([data-theme="light"]) .ptag[data-v="ATT"] { border-color: #4a63b5; } }
+:root[data-theme="dark"] .ptag[data-v="DEF"], :root[data-theme="dark"] .pc[data-v="DEF"] { border-color: #4fa862; } :root[data-theme="dark"] .ptag[data-v="MID"], :root[data-theme="dark"] .pc[data-v="MID"] { border-color: #b03a5a; } :root[data-theme="dark"] .ptag[data-v="ATT"], :root[data-theme="dark"] .pc[data-v="ATT"] { border-color: #4a63b5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ptag[data-v="DEF"], .pc[data-v="DEF"] { border-color: #4fa862; } :root:not([data-theme="light"]) .ptag[data-v="MID"], .pc[data-v="MID"] { border-color: #b03a5a; } :root:not([data-theme="light"]) .ptag[data-v="ATT"], .pc[data-v="ATT"] { border-color: #4a63b5; } }
 .flg { flex: none; position: relative; top: -3px; }
 .inj { display: inline-flex; align-items: center; gap: 3px; font-size: .72rem; font-weight: 700; color: var(--inj); white-space: nowrap; }
 .inj svg { width: 13px; height: 13px; fill: var(--inj); }
@@ -381,6 +381,7 @@ select.ct { font: inherit; font-size: .8rem; min-height: 28px; padding: 0 6px; m
 .srow { display: flex; align-items: center; gap: 7px; min-height: 40px; }
 .srow.sub { min-height: 36px; }
 .srow.sub.over { background: rgba(214, 40, 40, .24); border-radius: 4px; }
+.pcs { display: inline-flex; gap: 6px; align-items: center; } .pc { display: inline-flex; align-items: center; justify-content: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; border: 2px solid; font-size: .8rem; font-weight: 800; line-height: 1; } .pcw { color: #d62828; font-weight: 800; margin-left: -3px; }
 .lu .lhl { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .lu .nsub { color: var(--muted); font-weight: 600; font-size: .85rem; }
 .lu .nsub.over { color: #d62828; font-weight: 800; }
@@ -1198,7 +1199,7 @@ function applyHidden() {
 }
 function buildLineups() {
   const art = (l, i) => `<article class="lu" data-l="${i}">
-    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<select class="btn" data-swap="${i}" aria-label="Intercambiar esta alineación con otra" title="Intercambia los jugadores de esta alineación con los de otra (los datos del partido —rival, fecha, tipo— no se mueven)" style="min-height:28px;padding:2px 4px;margin-left:4px;max-width:110px"><option value="">Intercambiar…</option>${LINEUPS.slice(0, NT).map((o, j) => j === i ? "" : `<option value="${j}">con ${esc(o.name)}</option>`).join("")}</select><button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
+    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span><span class="pcs" data-pc="${i}"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<select class="btn" data-swap="${i}" aria-label="Intercambiar esta alineación con otra" title="Intercambia los jugadores de esta alineación con los de otra (los datos del partido —rival, fecha, tipo— no se mueven)" style="min-height:28px;padding:2px 4px;margin-left:4px;max-width:110px"><option value="">Intercambiar…</option>${LINEUPS.slice(0, NT).map((o, j) => j === i ? "" : `<option value="${j}">con ${esc(o.name)}</option>`).join("")}</select><button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
     <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese partido fue oficial (${l.cl}: sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el porcentaje de entrenamiento"><option value="C">${l.cl}</option><option value="A">Amistoso</option></select>` : ""}
       <input class="rival" type="text" maxlength="30" placeholder="Rival" aria-label="Rival de ${esc(l.name)}" data-r="${i}">
       <input class="date" type="date" aria-label="Fecha de ${esc(l.name)}" data-d="${i}"></div>
@@ -1264,6 +1265,8 @@ function renderSlots() {
   readEntrenamiento();
   LINEUPS.forEach((_, i) => {
     const L = lu[i], nSub = L.s.reduce((a, es) => a + Math.max(0, es.length - 1), 0), over = nSub > MAXCHG;
+    const cnt = { GK: 0, DEF: 0, MID: 0, ATT: 0 }; L.s.forEach((es, j) => { if (es.length && cnt[L.p[j]] !== undefined) cnt[L.p[j]]++; });   // solo titulares iniciales
+    document.querySelector(`[data-pc="${i}"]`).innerHTML = Object.keys(cnt).map(q => { const bad = cnt[q] > POS_MAX[q]; return `<span class="pc" data-v="${q}" title="${q}: ${cnt[q]} titulares${bad ? ` (máximo ${POS_MAX[q]})` : ""}">${cnt[q]}</span>${bad ? `<span class="pcw" title="${q} supera el máximo de ${POS_MAX[q]}" role="img" aria-label="Supera el máximo de ${q}">!</span>` : ""}`; }).join("");
     const ns = document.querySelector(`[data-ns="${i}"]`); ns.textContent = `Sustitutos: ${nSub}`; ns.classList.toggle("over", over);
     $(`[data-slots="${i}"]`).innerHTML = L.s.map((es, j) => {
       const main = es.length ? entHtml(i, j, 0) : `<span class="ent empty" data-l="${i}" data-j="${j}" data-k="0"><span class="nm">Vacío</span></span>`;
@@ -1494,7 +1497,8 @@ function autoCost(pls, GS, firstOff) {
       const n = sl.es.length, ne = sl.es.filter(e => e.p.ent).length, avail = pls.filter(p => p.ent && !p.inj && p.pos === sl.pos).length;
       if (n >= 2) { cost += 300 * Math.max(0, Math.min(n, avail) - ne); if (sl.es.some(e => !e.p.ent && !e.p.tit)) cost += 1e5; }   // con cambios: primero entrenables de esa posición; los EXT no se sustituyen
       if (G.prio) sl.es.forEach(e => {
-        if (!e.p.ent) return;
+        if (!e.p.ent) { if (e.p.tit) cost += (G.prio === "E1" ? 2 : -3) * e.m; return; }   // los titulares prefieren los partidos de titulares
+
         if (G.prio === "T1") cost += 50000 * e.m;                                 // un solo partido de titulares: prioridad absoluta a los titulares
         else if (G.prio === "T2") cost += (n === 2 && !sl.es.some(o => o !== e && o.p.ent) ? 10 : 800) * e.m;   // dos o más: el entrenable solo entra al comienzo, relevado por un titular
         else if (G.prio === "E1") cost -= 600;                                    // único partido de entrenables / Corner Tactic: tantos entrenables como se pueda
