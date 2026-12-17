@@ -439,6 +439,13 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
 .modebar button { font: inherit; font-weight: 700; cursor: pointer; min-height: 38px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--panel); }
 .modebar button.auto { margin-left: auto; background: #1d63d8; border-color: #1d63d8; color: #fff; font-weight: 800; letter-spacing: .04em; }
 .modebar button.auto + button.exp { margin-left: 8px; }
+.modebar button.swp { margin-left: 8px; background: transparent; color: var(--ink); } .modebar button.swp[aria-pressed="true"] { background: #e8590c; border-color: #e8590c; color: #fff; }
+.modebar button.swp + button.exp { margin-left: 8px; }
+.swapbar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 14px; border: 2px solid #e8590c; border-radius: 12px; background: color-mix(in srgb, Canvas 90%, #e8590c 10%); color: CanvasText; }
+.swapbar .swwarn { color: #c92a2a; } :root[data-theme="dark"] .swapbar .swwarn { color: #ff8787; }
+.swapbar[hidden] { display: none; } .swapbar .who { font-weight: 800; padding: 2px 10px; border-radius: 999px; border: 2px solid; } .swapbar .who.a { border-color: #e8590c; background: rgba(232,89,12,.18); } .swapbar .who.b { border-color: #1c7ed6; background: rgba(28,126,214,.18); }
+.swapbar button { font: inherit; font-weight: 700; cursor: pointer; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; } .swapbar button.ok { background: #2b8a3e; border-color: #2b8a3e; color: #fff; }
+.pl.swa, .ent.swa { background: rgba(232,89,12,.22); outline: 2px solid #e8590c; outline-offset: -2px; } .pl.swb, .ent.swb { background: rgba(28,126,214,.22); outline: 2px solid #1c7ed6; outline-offset: -2px; }
 .modebar button.exp { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .modebar button[aria-pressed="false"] { background: transparent; color: var(--ink); }
 .jd { flex: none; font-size: .75rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -506,8 +513,10 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
     <button type="button" data-mode="t" aria-pressed="true">Titulares</button>
     <button type="button" data-mode="j" aria-pressed="false">Juveniles</button>
     <button type="button" class="auto" id="autoBtn" title="Sugiere las alineaciones de la semana según los entrenamientos">AUTO</button>
+    <button type="button" class="swp" id="swapBtn" aria-pressed="false" title="Elige dos jugadores de la lista y se intercambian en todas las alineaciones donde estén">Intercambiar jugadores</button>
     <button type="button" class="exp" id="exportBtn" title="Copia todas las alineaciones (titulares y juveniles) para pegarlas en una planilla">Exportar</button>
   </div>
+  <div class="swapbar" id="swapBar" role="status" hidden></div>
 
   <div class="board">
     <aside class="pool" id="pool" aria-label="Lista de jugadores">
@@ -602,7 +611,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const num = v => (typeof v === "number" && Number.isFinite(v)) ? v : (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) ? Number(v) : null;
 const fmtDate = t => new Date(t).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
 
-const state = { players: [], juniors: [], mode: "t", q: "", onlyFree: false, inc: false, pos: new Set(), jm: new Set(), sel: "", stamp: null };
+const state = { swap: { on: false, a: "", b: "" }, players: [], juniors: [], mode: "t", q: "", onlyFree: false, inc: false, pos: new Set(), jm: new Set(), sel: "", stamp: null };
 try { if (localStorage.getItem("equipo:almode") === "j") state.mode = "j"; } catch {}
 const FILT_KEY = "equipo:alfilt";   // botones de la lista de jugadores, guardados en este dispositivo
 try { const f = JSON.parse(localStorage.getItem(FILT_KEY)); if (f) { state.onlyFree = !!f.onlyFree; state.inc = !!f.inc; state.pos = new Set((f.pos || []).filter(x => typeof x === "string")); state.jm = new Set((f.jm || []).filter(x => typeof x === "string")); } } catch {}
@@ -1179,7 +1188,7 @@ function renderPool() {
   $("#posf").hidden = jr; $("#mkf").hidden = !jr; $("#incFilt").hidden = jr;
   $("#poolList").innerHTML = rows.length ? rows.map(p => {
     const n = countOf(p.pid);
-    return `<div class="pl${n ? "" : " free"}${state.sel === p.pid ? " sel" : ""}" data-pid="${esc(p.pid)}" title="${esc(p.full)} · en ${n} de ${den} ${den === 1 ? "alineación" : "alineaciones"}">
+    return `<div class="pl${n ? "" : " free"}${state.sel === p.pid ? " sel" : ""}${swCls(p.pid)}" data-pid="${esc(p.pid)}" title="${esc(p.full)} · en ${n} de ${den} ${den === 1 ? "alineación" : "alineaciones"}">
       ${chipHtml(p)}<span class="sp-fill"></span>${jr ? jInfo(p) : advHtml(p.pid)}${posTag(p.pid)}
       <span class="mins${minsOf(p.pid) ? "" : " z"}" title="${esc(minsTitle(p.pid))}">${minsOf(p.pid)}′</span><span class="cnt${n === 0 ? " z" : n === den ? " full" : ""}" aria-label="En ${n} alineaciones">${n}</span></div>`;
   }).join("") : `<div class="empty">${list.length ? "Ningún jugador coincide." : jr ? "Sin juveniles (falta data/juniors.enc.json)." : "Sin jugadores."}</div>`;
@@ -1258,7 +1267,7 @@ function entHtml(i, j, k) {
   const name = p ? p.label : "Jugador " + e.p;
   const chip = p ? chipHtml(p, tr) : `<span class="chip" data-pid="${esc(e.p)}"><span class="grip" aria-hidden="true">⠿</span><span class="nm">${esc(name)}</span></span>`;
   const mv = e.m !== "" ? e.m : String(entMin(es, e));
-  return `<span class="ent${state.sel === e.p ? " sel" : ""}" data-l="${i}" data-j="${j}" data-k="${k}" data-pid="${esc(e.p)}">${chip}${trnWarn(i, j, e.p)}`
+  return `<span class="ent${state.sel === e.p ? " sel" : ""}${swCls(e.p)}" data-l="${i}" data-j="${j}" data-k="${k}" data-pid="${esc(e.p)}">${chip}${trnWarn(i, j, e.p)}`
     + `<input class="min${e.m !== "" ? " man" : ""}" type="text" inputmode="numeric" maxlength="3" value="${mv}" data-min="${i},${j},${k}" aria-label="Minutos de ${esc(name)}" title="Minutos que jugará (si no los cambias: 90 con un jugador en el número, 45 con dos, 30 con tres)"><span class="mu" aria-hidden="true">′</span>`
     + `<span class="sp-fill"></span><button class="x" type="button" data-x="${i},${j},${k}" aria-label="Quitar a ${esc(name)} de ${esc(LINEUPS[i].name)}" title="Quitar">✕</button></span>`;
 }
@@ -1760,8 +1769,68 @@ function autoWire() {
   });
 }
 
+// ── Intercambiar jugadores: dos jugadores de la lista cambian de lugar en todas las alineaciones donde estén ──
+const swCls = pid => state.swap.on ? (pid === state.swap.a ? " swa" : pid === state.swap.b ? " swb" : "") : "";
+const swName = pid => { const p = byPid.get(pid); return p ? (p.label || p.full || pid) : pid; };
+const swCount = pid => LINEUPS.reduce((a, l, i) => a + (findIn(i, pid) ? 1 : 0), 0);
+function renderSwapBar() {
+  const w = state.swap, bar = $("#swapBar"); $("#swapBtn").setAttribute("aria-pressed", String(w.on));
+  bar.hidden = !w.on; if (!w.on) { bar.innerHTML = ""; return; }
+  const who = (pid, c) => `<span class="who ${c}">${esc(swName(pid))}</span> <small>(en ${swCount(pid)} alineaciones)</small>`;
+  let txt;
+  if (!w.a) txt = "Intercambiar jugadores: elige en la lista al <b>primer</b> jugador.";
+  else if (!w.b) txt = `${who(w.a, "a")} — elige en la lista al <b>segundo</b> jugador.`;
+  else txt = `¿Intercambiar ${who(w.a, "a")} con ${who(w.b, "b")} en todas las alineaciones donde estén presentes?`;
+  const wr = w.a && w.b ? swapWarn(w.a, w.b) : [];
+  if (wr.length) txt += `<br><b class="swwarn">⚠ Posiciones distintas en las alineaciones — corrígelo antes de intercambiar o confirma si es intencional:</b><br><span class="swwarn">${wr.map(esc).join("<br>")}</span>`;
+  bar.innerHTML = `<span>${txt}</span>${w.a && w.b ? '<button class="ok" type="button" data-swapok>Confirmar intercambio</button>' : ""}<button type="button" data-swapcancel>Cancelar</button>`;
+}
+// Posición que tiene cada jugador en las alineaciones; avisa donde el intercambio lo dejaría en otra posición
+function swapWarn(a, b) {
+  const out = [], posIn = (i, pid) => { const e = findIn(i, pid); return e ? lu[i].p[e.j] || "" : ""; };
+  const others = (pid, skip) => [...new Set(LINEUPS.map((l, i) => i === skip || !!l.jr !== isJrPid(pid) ? "" : posIn(i, pid)).filter(Boolean))];
+  LINEUPS.forEach((l, i) => {
+    if (!!l.jr !== isJrPid(a)) return;
+    const ea = findIn(i, a), eb = findIn(i, b); if (!ea && !eb) return;
+    if (ea && eb) {
+      if (ea.j === eb.j) return;                                   // mismo lugar: misma posición
+      if (ea.k === 0 && eb.k === 0) return;                        // titulares: cambian de lugar y conservan su posición
+      const pa = lu[i].p[ea.j], pb = lu[i].p[eb.j];
+      if (pa !== pb) out.push(`${l.name}: ${swName(a)} (${pa}) y ${swName(b)} (${pb}) quedarían en la posición del otro.`);
+    } else {
+      const [who, other, e] = ea ? [a, b, ea] : [b, a, eb], ps = lu[i].p[e.j], oth = others(other, i);
+      if (oth.length && !oth.includes(ps)) out.push(`${l.name}: ${swName(other)} entraría como ${ps}, pero en otras alineaciones juega de ${oth.join("/")}.`);
+    }
+  });
+  return out;
+}
+function swapPlayersAll(a, b) {
+  let n = 0;
+  LINEUPS.forEach((l, i) => {
+    if (!!l.jr !== isJrPid(a)) return;
+    const ea = findIn(i, a), eb = findIn(i, b); if (!ea && !eb) return;
+    const S = lu[i].s;
+    if (ea && eb) {                                  // los dos están: cambian de lugar y cada uno conserva su posición
+      S[ea.j][ea.k].p = b; S[eb.j][eb.k].p = a;
+      if (ea.k === 0 && eb.k === 0 && ea.j !== eb.j) { const P = lu[i].p; [P[ea.j], P[eb.j]] = [P[eb.j], P[ea.j]]; }
+    } else if (ea) S[ea.j][ea.k].p = b; else S[eb.j][eb.k].p = a;   // solo está uno: el otro ocupa su lugar
+    saveLineup(i); n++;
+  });
+  return n;
+}
+function swapPick(pid) {
+  const w = state.swap;
+  if (pid === w.a) { w.a = w.b; w.b = ""; }
+  else if (pid === w.b) w.b = "";
+  else {
+    const other = w.a || w.b; if (other && isJrPid(other) !== isJrPid(pid)) { toast("Elige dos jugadores del mismo tipo (ambos del plantel o ambos juveniles)"); return; }
+    if (!w.a) w.a = pid; else if (!w.b) w.b = pid; else w.b = pid;
+  }
+  renderAll();
+}
+function swapExit() { state.swap = { on: false, a: "", b: "" }; renderAll(); }
 function renderAll() {
-  dropStaleSel();
+  dropStaleSel(); renderSwapBar();
   const when = state.stamp ? fmtDate(state.stamp) : "";
   $("#lede").innerHTML = `${when ? esc(`Datos al ${when}${when.endsWith(".") ? "" : "."}`) : ""}<span id="syncMsg">${syncText() ? " " + esc(syncText()) : ""}</span>`;
   renderSlots(); renderPool(); syncMeta(); renderEntBox();
@@ -1999,6 +2068,17 @@ function init() {
   });
 
   autoWire();
+  $("#swapBtn").addEventListener("click", () => { if (state.swap.on) { swapExit(); return; } state.swap = { on: true, a: "", b: "" }; state.sel = ""; closeSkills(); renderAll(); });
+  $("#swapBar").addEventListener("click", e => {
+    if (e.target.closest("[data-swapcancel]")) { swapExit(); return; }
+    if (e.target.closest("[data-swapok]")) {
+      const { a, b } = state.swap; if (!a || !b) return;
+      const n = swapPlayersAll(a, b), na = swName(a), nb = swName(b);
+      state.swap = { on: false, a: "", b: "" }; renderAll();
+      toast(n ? `${na} y ${nb} se intercambiaron en ${n} ${n === 1 ? "alineación" : "alineaciones"}` : "Ninguno de los dos estaba en una alineación", 3200);
+    }
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && state.swap.on && !document.querySelector("dialog[open]")) swapExit(); });
   $("#exportBtn").addEventListener("click", async () => { await copyText(exportLineups()); toast("Alineaciones copiadas: pégalas en una planilla"); });
   $(".modebar").addEventListener("click", e => {
     const b = e.target.closest("button[data-mode]"); if (!b || b.dataset.mode === state.mode) return;
@@ -2039,6 +2119,11 @@ function init() {
   });
   document.addEventListener("click", e => {
     if (suppressClick) return;
+    if (state.swap.on) {                              // modo Intercambiar jugadores: los toques en la lista eligen a los jugadores
+      if (e.target.closest("#swapBar, #swapBtn")) return;
+      const pl = e.target.closest(".pl[data-pid]");
+      if (pl) { closeSkills(); swapPick(pl.dataset.pid); return; }
+    }
     if (e.target.closest("[data-closepop]")) { closeSkills(); return; }
     if (e.target.closest("[data-selpop]")) { state.sel = state.sel === popPid ? "" : popPid; closeSkills(); renderAll(); return; }
     if (e.target.closest("#skillPop")) return;

@@ -409,3 +409,8 @@ Qué tener en cuenta:
 - AUTO: panel «Lesionados y suspendidos» con la opción «Incluir en las alineaciones» para cada uno (por defecto los lesionados no juegan y los suspendidos no juegan el próximo partido oficial). La elección se guarda y se olvida cuando el jugador deja de estar lesionado/suspendido.
 - Alineaciones: al intercambiar dos titulares (entre números de una misma alineación o entre alineaciones), cada uno conserva su posición (GK/DEF/MID/ATT), es decir, también se intercambian las posiciones de los números.
 - Algoritmo: nuevo movimiento de «traslado con relevo» (un jugador deja un partido y ocupa el puesto de otro —p. ej. un EXT— en otro partido), lo que elimina sustituciones innecesarias como la de Sabat/Saavedra.
+
+### v71 — Intercambiar jugadores (Alineaciones)
+Botón **Intercambiar jugadores** junto a Exportar: elige dos jugadores de la lista (naranja y azul, resaltados también en las alineaciones donde estén) y pulsa **Confirmar intercambio**; ambos se cambian en todas las alineaciones donde estén. Si ambos están en una alineación, cada uno conserva la posición de su lugar; si solo está uno, el otro ocupa su lugar. **Cancelar** (o Esc) no cambia nada. Deben ser del mismo tipo (plantel o juveniles).
+v71b: al elegir dos jugadores con posición distinta (GK/DEF/MID/ATT del Plantel), la barra de intercambio muestra una advertencia antes de confirmar.
+v71c: la advertencia de intercambio ahora se basa en la posición que cada jugador tiene en las alineaciones (no en la marca del Plantel): avisa, por alineación, si alguno quedaría en una posición distinta.
