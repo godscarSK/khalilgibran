@@ -445,6 +445,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
 .swapbar .swwarn { color: #c92a2a; } :root[data-theme="dark"] .swapbar .swwarn { color: #ff8787; }
 .swapbar[hidden] { display: none; } .swapbar .who { font-weight: 800; padding: 2px 10px; border-radius: 999px; border: 2px solid; } .swapbar .who.a { border-color: #e8590c; background: rgba(232,89,12,.18); } .swapbar .who.b { border-color: #1c7ed6; background: rgba(28,126,214,.18); }
 .swapbar button { font: inherit; font-weight: 700; cursor: pointer; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; } .swapbar button.ok { background: #2b8a3e; border-color: #2b8a3e; color: #fff; }
+.swapbar ~ * .ent[data-pid] { cursor: pointer; }
 .pl.swa, .ent.swa { background: rgba(232,89,12,.22); outline: 2px solid #e8590c; outline-offset: -2px; } .pl.swb, .ent.swb { background: rgba(28,126,214,.22); outline: 2px solid #1c7ed6; outline-offset: -2px; }
 .modebar button.exp { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .modebar button[aria-pressed="false"] { background: transparent; color: var(--ink); }
@@ -1778,8 +1779,8 @@ function renderSwapBar() {
   bar.hidden = !w.on; if (!w.on) { bar.innerHTML = ""; return; }
   const who = (pid, c) => `<span class="who ${c}">${esc(swName(pid))}</span> <small>(en ${swCount(pid)} alineaciones)</small>`;
   let txt;
-  if (!w.a) txt = "Intercambiar jugadores: elige en la lista al <b>primer</b> jugador.";
-  else if (!w.b) txt = `${who(w.a, "a")} — elige en la lista al <b>segundo</b> jugador.`;
+  if (!w.a) txt = "Intercambiar jugadores: elige al <b>primer</b> jugador (en la lista o tocándolo en cualquier alineación).";
+  else if (!w.b) txt = `${who(w.a, "a")} — elige al <b>segundo</b> jugador (en la lista o en una alineación).`;
   else txt = `¿Intercambiar ${who(w.a, "a")} con ${who(w.b, "b")} en todas las alineaciones donde estén presentes?`;
   const wr = w.a && w.b ? swapWarn(w.a, w.b) : [];
   if (wr.length) txt += `<br><b class="swwarn">⚠ Posiciones distintas en las alineaciones — corrígelo antes de intercambiar o confirma si es intencional:</b><br><span class="swwarn">${wr.map(esc).join("<br>")}</span>`;
@@ -2123,6 +2124,8 @@ function init() {
       if (e.target.closest("#swapBar, #swapBtn")) return;
       const pl = e.target.closest(".pl[data-pid]");
       if (pl) { closeSkills(); swapPick(pl.dataset.pid); return; }
+      const en = e.target.closest(".ent[data-pid]");      // también se puede elegir tocando a un jugador dentro de cualquier alineación
+      if (en && !e.target.closest("input, button, select, .grip")) { closeSkills(); swapPick(en.dataset.pid); return; }
     }
     if (e.target.closest("[data-closepop]")) { closeSkills(); return; }
     if (e.target.closest("[data-selpop]")) { state.sel = state.sel === popPid ? "" : popPid; closeSkills(); renderAll(); return; }

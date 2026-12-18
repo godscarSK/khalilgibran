@@ -414,3 +414,8 @@ Qué tener en cuenta:
 Botón **Intercambiar jugadores** junto a Exportar: elige dos jugadores de la lista (naranja y azul, resaltados también en las alineaciones donde estén) y pulsa **Confirmar intercambio**; ambos se cambian en todas las alineaciones donde estén. Si ambos están en una alineación, cada uno conserva la posición de su lugar; si solo está uno, el otro ocupa su lugar. **Cancelar** (o Esc) no cambia nada. Deben ser del mismo tipo (plantel o juveniles).
 v71b: al elegir dos jugadores con posición distinta (GK/DEF/MID/ATT del Plantel), la barra de intercambio muestra una advertencia antes de confirmar.
 v71c: la advertencia de intercambio ahora se basa en la posición que cada jugador tiene en las alineaciones (no en la marca del Plantel): avisa, por alineación, si alguno quedaría en una posición distinta.
+
+### v72
+- **Alineaciones:** «Intercambiar jugadores» ahora también permite elegir a los dos jugadores tocándolos dentro de cualquier alineación (además de la lista).
+- **Juveniles – Estimaciones del DT:** las estimaciones agregadas en la última actualización llevan la marca «Nuevo» (y un conteo en el texto superior). `fetch-team.mjs` calcula cuáles son nuevas comparando con la descarga anterior (campo `newIdx`); se ven desde la próxima actualización semanal (o con `SOKKER_FORCE_CMP=1`) y hay que subir el nuevo `juniors.enc.json`.
+- **Juveniles – Egresados:** columna Nombre más ancha con el nombre en varias líneas y el botón de copiar siempre visible; encabezados de dos palabras en dos filas.

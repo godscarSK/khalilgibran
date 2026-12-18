@@ -217,7 +217,12 @@ async function readComparisons(prev, weekStart) {
   try {
     const data = await getJson("/junior/school/comparisons");
     console.log("  Estimaciones del DT: actualizadas.");
-    return { fetchedAt: new Date().toISOString(), path: "/junior/school/comparisons", data };
+    // newIdx: posiciones de la lista que no estaban en la actualización anterior (la página las marca «Nuevo»)
+    const listOf = d => Array.isArray(d) ? d : (d && typeof d === "object" ? (["items", "comparisons", "data", "results", "collection", "list"].map(k => d[k]).find(Array.isArray) || Object.values(d).find(v => Array.isArray(v) && v.length && typeof v[0] === "object")) : null);
+    const oldL = keep ? listOf(prev.comparisons.data) : null, newL = listOf(data);
+    let newIdx = [];
+    if (oldL && newL) { const seen = new Set(oldL.map(x => JSON.stringify(x))); newL.forEach((x, i) => { if (!seen.has(JSON.stringify(x))) newIdx.push(i); }); }
+    return { fetchedAt: new Date().toISOString(), path: "/junior/school/comparisons", data, newIdx };
   } catch (e) {
     console.warn(`  Aviso: no pude leer las estimaciones del DT (${e.message}).`);
     return keep ? prev.comparisons : { fetchedAt: new Date().toISOString(), path: "/junior/school/comparisons", error: String(e.message) };
