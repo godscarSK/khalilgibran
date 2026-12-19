@@ -424,3 +424,7 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 - Tabla de Jugadores: filtros por marca apagados por defecto (se ve todo); cada botón suma jugadores de esa marca; botón **TODO** apaga los filtros. Columna **Edad** separada y ordenable; columna **Ignorar** (el algoritmo no usa a ese jugador).
 - Botones de la ventana siempre visibles al desplazarse. **Aplicar** solo aparece cuando hay un cálculo en pantalla.
 - Al **Calcular**, si hay entrenables con una posición incompatible con su entrenamiento, aparece un aviso con **Confirmar** / **Cancelar**.
+
+### v74 — AUTO: arquero y lesionados
+- Los lesionados ya no se usan para completar la oncena ni como sustitutos (solo si no queda nadie más; el relleno son EXT). «Incluir» sigue permitiéndolos.
+- El número 1 siempre es arquero: el puesto de GK ya no se convierte en otra posición. Lo ocupa un GK; si no, un entrenable cuyo entrenamiento coincide con el del arquero (p. ej. GK y MID entrenan Rapidez → un entrenable de orden MID puede ir de GK); si no, un EXT. Cuando un entrenable juega de arquero, AUTO lo informa en texto naranja (y con ★ en «Copiar»).
