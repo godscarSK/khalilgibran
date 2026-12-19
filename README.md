@@ -419,3 +419,8 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 - **Alineaciones:** «Intercambiar jugadores» ahora también permite elegir a los dos jugadores tocándolos dentro de cualquier alineación (además de la lista).
 - **Juveniles – Estimaciones del DT:** las estimaciones agregadas en la última actualización llevan la marca «Nuevo» (y un conteo en el texto superior). `fetch-team.mjs` calcula cuáles son nuevas comparando con la descarga anterior (campo `newIdx`); se ven desde la próxima actualización semanal (o con `SOKKER_FORCE_CMP=1`) y hay que subir el nuevo `juniors.enc.json`.
 - **Juveniles – Egresados:** columna Nombre más ancha con el nombre en varias líneas y el botón de copiar siempre visible; encabezados de dos palabras en dos filas.
+
+### v73 — ventana AUTO
+- Tabla de Jugadores: filtros por marca apagados por defecto (se ve todo); cada botón suma jugadores de esa marca; botón **TODO** apaga los filtros. Columna **Edad** separada y ordenable; columna **Ignorar** (el algoritmo no usa a ese jugador).
+- Botones de la ventana siempre visibles al desplazarse. **Aplicar** solo aparece cuando hay un cálculo en pantalla.
+- Al **Calcular**, si hay entrenables con una posición incompatible con su entrenamiento, aparece un aviso con **Confirmar** / **Cancelar**.
