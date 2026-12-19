@@ -227,6 +227,8 @@ dialog.dlg {
 #autoDlg .actions .btn[hidden] { display: none; }
 .autot tr.ign td { opacity: .45; } .autot tr.ign td:last-child { opacity: 1; }
 #autoFilt button.todo { font-weight: 800; }
+#autoRun, #autoApply { background: #2b8a3e; border-color: #2b8a3e; color: #fff; font-weight: 800; } #autoRun:hover, #autoApply:hover { background: #237032; border-color: #237032; }
+.aplans { scroll-margin-top: 8px; }
 .autot { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 10px; }
 .autot th, .autot td { padding: 4px 8px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; position: static; }
 .autot th.l, .autot td.l { text-align: left; }
@@ -387,7 +389,7 @@ select.ct { font: inherit; font-size: .8rem; min-height: 28px; padding: 0 6px; m
 .srow.sub { min-height: 36px; }
 .srow.sub.over { background: rgba(214, 40, 40, .24); border-radius: 4px; }
 .pcs { display: inline-flex; gap: 6px; align-items: center; } .pc { display: inline-flex; align-items: center; justify-content: center; width: 1.55rem; height: 1.55rem; border-radius: 50%; border: 2px solid; font-size: .8rem; font-weight: 800; line-height: 1; } .pcw { color: #d62828; font-weight: 800; margin-left: -3px; }
-.lu .lhl { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.lu .lhl { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .lu .nsub { color: var(--muted); font-weight: 600; font-size: .85rem; }
 .lu .nsub.over { color: #d62828; font-weight: 800; }
 .subind { flex: none; width: calc(1.5rem + 58px + 7px); text-align: right; color: var(--muted); }
@@ -442,7 +444,8 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
 .tcw input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
 .modebar { display: flex; gap: 8px; margin: 0 0 12px; }
 .modebar button { font: inherit; font-weight: 700; cursor: pointer; min-height: 38px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--panel); }
-.modebar button.auto { margin-left: auto; background: #1d63d8; border-color: #1d63d8; color: #fff; font-weight: 800; letter-spacing: .04em; }
+.modebar button.hst { margin-left: 8px; background: transparent; color: var(--ink); } .modebar button.hst:first-of-type { } .modebar button#undoBtn { margin-left: auto; } .modebar button.hst:disabled { opacity: .4; cursor: default; }
+.modebar button.auto { margin-left: 8px; background: #1d63d8; border-color: #1d63d8; color: #fff; font-weight: 800; letter-spacing: .04em; }
 .modebar button.auto + button.exp { margin-left: 8px; }
 .modebar button.swp { margin-left: 8px; background: transparent; color: var(--ink); } .modebar button.swp[aria-pressed="true"] { background: #e8590c; border-color: #e8590c; color: #fff; }
 .modebar button.swp + button.exp { margin-left: 8px; }
@@ -518,6 +521,8 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <div class="modebar" role="group" aria-label="Sección de alineaciones">
     <button type="button" data-mode="t" aria-pressed="true">Titulares</button>
     <button type="button" data-mode="j" aria-pressed="false">Juveniles</button>
+    <button type="button" class="hst" id="undoBtn" disabled title="Deshace el último cambio hecho en las alineaciones (Ctrl+Z)">↶ Deshacer</button>
+    <button type="button" class="hst" id="redoBtn" disabled title="Rehace el cambio deshecho (Ctrl+Y)">↷ Rehacer</button>
     <button type="button" class="auto" id="autoBtn" title="Sugiere las alineaciones de la semana según los entrenamientos">AUTO</button>
     <button type="button" class="swp" id="swapBtn" aria-pressed="false" title="Elige dos jugadores de la lista y se intercambian en todas las alineaciones donde estén">Intercambiar jugadores</button>
     <button type="button" class="exp" id="exportBtn" title="Copia todas las alineaciones (titulares y juveniles) para pegarlas en una planilla">Exportar</button>
@@ -548,7 +553,7 @@ html.cust-ATT :is(.chip, select.trs)[data-t="ATT"] { background: var(--trc-ATT) 
   <div class="ages" id="autoFilt" role="group" aria-label="Filtrar por marca"></div>
   <div class="autowrap"><table class="autot"><thead id="autoHead"><tr><th class="l" data-as="name" tabindex="0">Jugador</th><th data-as="age" tabindex="0">Edad</th><th data-as="mark" tabindex="0">Marca</th><th data-as="pos" tabindex="0">Posición</th><th data-as="tit" tabindex="0">Titular</th><th data-as="ign" tabindex="0" title="Si está marcado, el algoritmo ignora a este jugador">Ignorar</th></tr></thead><tbody id="autoRows"></tbody></table></div>
   <div id="autoOut" class="autoout"></div>
-  <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoCopy" type="button" disabled title="Copia al portapapeles la configuración y el resultado en texto, para compartirlos">Copiar</button><button class="btn" id="autoApply" type="button" hidden>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
+  <div class="actions"><button class="btn" id="autoUndo" type="button" hidden>Deshacer última aplicación</button><button class="btn" id="autoCopy" type="button" disabled title="Copia al portapapeles la configuración y el resultado en texto, para compartirlos">Copiar</button><button class="btn" id="autoDown" type="button" hidden title="Baja hasta las alineaciones calculadas">Bajar ↓</button><button class="btn" id="autoRun" type="button">Calcular</button><button class="btn" id="autoApply" type="button" hidden>Aplicar</button><button class="btn primary" id="autoClose" type="button">Cerrar</button></div>
 </dialog>
 
 <dialog id="autoWarnDlg" class="dlg" aria-labelledby="autoWarnTitle">
@@ -898,12 +903,26 @@ function saveTrn() {
   touched.add(TRN_KEY);
   if (CONFIG.estUrl) setSyncState("unsynced");
 }
+// ── Deshacer / Rehacer: historial de las alineaciones (los cambios seguidos se agrupan en un solo paso) ──
+const HIST = { list: [], i: -1, timer: 0, busy: false };
+const histSnap = () => JSON.stringify(lu.map(L => ({ s: L.s, p: L.p, k: L.k, r: L.r, d: L.d, w: L.w, y: L.y })));
+function histUpdate() { const u = document.getElementById("undoBtn"), r = document.getElementById("redoBtn"); if (!u) return; u.disabled = !(HIST.timer || HIST.i > 0); r.disabled = !(HIST.i >= 0 && HIST.i < HIST.list.length - 1) || !!HIST.timer; }
+function histReset() { clearTimeout(HIST.timer); HIST.timer = 0; HIST.list = [histSnap()]; HIST.i = 0; histUpdate(); }
+function histCommit() { clearTimeout(HIST.timer); HIST.timer = 0; if (HIST.i < 0) return; const sn = histSnap(); if (sn !== HIST.list[HIST.i]) { HIST.list.length = HIST.i + 1; HIST.list.push(sn); HIST.i++; if (HIST.list.length > 100) { HIST.list.shift(); HIST.i--; } } histUpdate(); }
+function histSoon() { if (HIST.busy || HIST.i < 0) return; clearTimeout(HIST.timer); HIST.timer = setTimeout(histCommit, 450); histUpdate(); }
+function histGo(d) {
+  histCommit(); const j = HIST.i + d; if (j < 0 || j >= HIST.list.length) return;
+  const snap = JSON.parse(HIST.list[j]); HIST.busy = true;
+  try { snap.forEach((o, i) => { if (JSON.stringify(o) !== JSON.stringify({ s: lu[i].s, p: lu[i].p, k: lu[i].k, r: lu[i].r, d: lu[i].d, w: lu[i].w, y: lu[i].y })) { Object.assign(lu[i], o); saveLineup(i); } }); } finally { HIST.busy = false; }
+  HIST.i = j; HIST.list[j] = histSnap(); histUpdate(); state.sel = ""; renderAll(); toast(d < 0 ? "Cambio deshecho" : "Cambio rehecho", 1500);
+}
 function saveLineup(i) {
   const k = LKEY(i), L = lu[i];
   if (!L.w) L.w = dataWeekKey();
   linMap[k] = { v: JSON.stringify({ w: L.w, s: L.s.map(es => es.map(e => e.m !== "" ? e.p + ":" + e.m : e.p).join("+")).join(","), p: L.p.join(","), r: L.r, d: L.d, ...(LINEUPS[i].jr ? { y: L.y } : {}), ...(LINEUPS[i].ct ? { k: L.k } : {}) }), t: nextT(k) };
   sync.dirty.add(k); saveLin();
   touched.add(k);
+  histSoon();
   if (CONFIG.estUrl) setSyncState("unsynced");   // solo se sube a la nube con el botón «Guardar Datos»
 }
 
@@ -1042,7 +1061,7 @@ async function pullLin() {
     for (const k of Object.keys(linMap)) if (LKEYS.includes(k) && !remote.has(k)) sync.dirty.add(k);
     saveLin();
     if (entSeen) { if (JSON.stringify(entSeen) !== JSON.stringify(entCloud)) changed = true; entCloud = entSeen; }
-    if (changed) { lu = LINEUPS.map((_, i) => parseLineup(i)); trn = parseTrn(); applyTrnColors(); renderTrn(); renderAll(); }
+    if (changed) { lu = LINEUPS.map((_, i) => parseLineup(i)); trn = parseTrn(); applyTrnColors(); renderTrn(); renderAll(); histReset(); }
     sync.pullOk = true;
     setSyncState(sync.dirty.size ? "unsynced" : "loaded");
     maybeAdvance();
@@ -1222,7 +1241,7 @@ function applyHidden() {
 }
 function buildLineups() {
   const art = (l, i) => `<article class="lu" data-l="${i}">
-    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span><span class="pcs" data-pc="${i}"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<select class="btn" data-swap="${i}" aria-label="Intercambiar esta alineación con otra" title="Intercambia los jugadores de esta alineación con los de otra (los datos del partido —rival, fecha, tipo— no se mueven)" style="min-height:28px;padding:2px 4px;margin-left:4px;max-width:110px"><option value="">Intercambiar…</option>${LINEUPS.slice(0, NT).map((o, j) => j === i ? "" : `<option value="${j}">con ${esc(o.name)}</option>`).join("")}</select><button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
+    <div class="lh"><div class="lhl"><h2>${esc(l.name)}</h2><span class="pcs" data-pc="${i}"></span><span class="nsub" data-ns="${i}" title="Cambios (sustitutos) de esta alineación; el máximo es 5"></span></div><span class="n"><span data-n="${i}">0</span>/${SLOTS} <button class="btn" type="button" data-clear="${i}" title="Vaciar esta alineación" style="min-height:28px;padding:2px 8px;margin-left:6px">Vaciar</button>${l.jr ? "" : `<select class="btn" data-swap="${i}" aria-label="Intercambiar esta alineación con otra" title="Intercambia los jugadores de esta alineación con los de otra (los datos del partido —rival, fecha, tipo— no se mueven)" style="min-height:28px;padding:2px 4px;margin-left:4px;max-width:110px"><option value="">Intercambiar…</option>${LINEUPS.slice(0, NT).map((o, j) => j === i ? "" : `<option value="${j}">con ${esc(o.name)}</option>`).join("")}</select><button class="btn" type="button" data-hide="${i}" title="Ocultar esta alineación (la de al lado ocupa su espacio)" style="min-height:28px;padding:2px 8px;margin-left:4px">Ocultar</button>`}</span></div>
     <div class="meta"><span class="day">${esc(l.day)}</span>${l.ct ? `<select class="ct" data-ct="${i}" aria-label="Tipo de partido de ${esc(l.name)}" title="Indica si ese partido fue oficial (${l.cl}: sus minutos cuentan como CO) o un Amistoso (cuentan como CF) para el porcentaje de entrenamiento"><option value="C">${l.cl}</option><option value="A">Amistoso</option></select>` : ""}
       <input class="rival" type="text" maxlength="30" placeholder="Rival" aria-label="Rival de ${esc(l.name)}" data-r="${i}">
       <input class="date" type="date" aria-label="Fecha de ${esc(l.name)}" data-d="${i}"></div>
@@ -1707,7 +1726,7 @@ function autoRun() {
     + (hl.length ? `<ul class="ahl">${[...new Set(hl)].map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "")
     + (notes.length ? `<ul class="anote">${[...new Set(notes)].map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "")
     + `<div class="aplans">${lines || "<p>No hay partidos marcados.</p>"}</div>`;
-  $("#autoApply").hidden = !plans.some(Boolean); $("#autoCopy").disabled = false;
+  autoBtnsSync(); $("#autoCopy").disabled = false;
 }
 // texto con la configuración, el resumen y las alineaciones calculadas (para compartir)
 function autoText() {
@@ -1741,10 +1760,11 @@ function renderAuto() {
   $("#autoRows").innerHTML = pls.filter(p => !autoCfg.filt.length || autoCfg.filt.includes(p.mark)).map(p => { const w = autoWarn(p, true); return `<tr data-pid="${esc(p.pid)}"${p.ign ? ' class="ign"' : ""}><td class="l">${esc(p.name)}${p.inj ? ' <span class="awarn" title="Lesionado">+</span>' : ""}${p.susp ? ' <span class="awarn" title="Suspendido">R</span>' : ""}</td><td>${p.age !== null ? p.age : "—"}</td><td><span class="ptag" data-v="${esc(p.mark)}">${esc(p.mark || "—")}</span></td><td><select data-ap="pos">${SLOT_POS_OPTS.map(o => `<option${o === p.pos ? " selected" : ""}>${o}</option>`).join("")}</select>${w ? ` <span class="awarn" title="${esc(w)}">!</span>` : ""}</td><td><input type="checkbox" data-ap="tit"${p.tit ? " checked" : ""} aria-label="Puede ser titular"></td><td><input type="checkbox" data-ap="ign"${p.ign ? " checked" : ""} aria-label="Ignorar a ${esc(p.name)}"></td></tr>`; }).join("");
   $("#autoUndo").hidden = !localStorage.getItem(AUTO_UNDO);
 }
+const autoBtnsSync = () => { const on = !!(autoRes && autoRes.plans.some(Boolean)); $("#autoApply").hidden = !on; $("#autoDown").hidden = !on; };
 function autoOpen() {
   readEntrenamiento();
   autoCfg.games.forEach((g, i) => { g.k = LINEUPS[i].ct && lu[i].k === "A" ? "A" : "C"; });
-  autoRes = null; $("#autoOut").innerHTML = ""; $("#autoApply").hidden = true; $("#autoCopy").disabled = true; renderAuto();
+  autoRes = null; $("#autoOut").innerHTML = ""; autoBtnsSync(); $("#autoCopy").disabled = true; renderAuto();
   const d = $("#autoDlg"); if (!d.open) d.showModal();
 }
 function autoApply() {
@@ -1767,6 +1787,7 @@ function autoWire() {
   $("#autoWarnNo").addEventListener("click", () => $("#autoWarnDlg").close());
   $("#autoWarnOk").addEventListener("click", () => { $("#autoWarnDlg").close(); autoRun(); });
   $("#autoApply").addEventListener("click", autoApply);
+  $("#autoDown").addEventListener("click", () => { const t = $("#autoOut .aplans") || $("#autoOut"); t.scrollIntoView({ behavior: "smooth", block: "start" }); });
   $("#autoCopy").addEventListener("click", async () => {
     if (!autoRes) return; const txt = autoText(), b = $("#autoCopy");
     let ok = false;
@@ -1780,7 +1801,7 @@ function autoWire() {
   $("#autoUnav").addEventListener("change", ev => {
     const t = ev.target.closest("[data-au]"); if (!t) return;
     if (t.checked) autoCfg.inc[t.dataset.au] = true; else delete autoCfg.inc[t.dataset.au];
-    autoSave(); autoRes = null; $("#autoApply").hidden = true; $("#autoCopy").disabled = true; renderAuto();
+    autoSave(); autoRes = null; autoBtnsSync(); $("#autoCopy").disabled = true; renderAuto();
   });
   $("#autoFilt").addEventListener("click", ev => {
     const b = ev.target.closest("button[data-af]"); if (!b) return; const m = b.dataset.af, all = ["GK", "DEF", "MID", "ATT", "ENT", "EXT"];
@@ -1790,11 +1811,11 @@ function autoWire() {
   });
   $("#autoDlg").addEventListener("change", ev => {
     const t = ev.target, i = +t.dataset.i;
-    if (t.dataset.ag) { const g = autoCfg.games[i]; if (t.dataset.ag === "on" || t.dataset.ag === "done") g[t.dataset.ag] = t.checked; else g[t.dataset.ag] = t.value; autoSave(); autoRes = null; $("#autoApply").hidden = true; $("#autoCopy").disabled = true; return; }
+    if (t.dataset.ag) { const g = autoCfg.games[i]; if (t.dataset.ag === "on" || t.dataset.ag === "done") g[t.dataset.ag] = t.checked; else g[t.dataset.ag] = t.value; autoSave(); autoRes = null; autoBtnsSync(); $("#autoCopy").disabled = true; return; }
     if (t.dataset.ap) {
       const pid = t.closest("tr").dataset.pid, r = autoCfg.rows[pid] = autoCfg.rows[pid] || {};
       if (t.dataset.ap === "tit") r.tit = t.checked; else if (t.dataset.ap === "ign") r.ign = t.checked; else if (t.dataset.ap === "min") r.min = t.value === "" ? "" : Math.max(0, Number(t.value)); else r.pos = t.value;
-      autoSave(); autoRes = null; $("#autoApply").hidden = true; $("#autoCopy").disabled = true;
+      autoSave(); autoRes = null; autoBtnsSync(); $("#autoCopy").disabled = true;
       if (t.dataset.ap === "pos" || t.dataset.ap === "ign") renderAuto();
     }
   });
@@ -2099,6 +2120,13 @@ function init() {
   });
 
   autoWire();
+  histReset();
+  $("#undoBtn").addEventListener("click", () => histGo(-1));
+  $("#redoBtn").addEventListener("click", () => histGo(1));
+  document.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "") || document.querySelector("dialog[open]")) return;
+    const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); histGo(-1); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); histGo(1); }
+  });
   $("#swapBtn").addEventListener("click", () => { if (state.swap.on) { swapExit(); return; } state.swap = { on: true, a: "", b: "" }; state.sel = ""; closeSkills(); renderAll(); });
   $("#swapBar").addEventListener("click", e => {
     if (e.target.closest("[data-swapcancel]")) { swapExit(); return; }

@@ -428,3 +428,7 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 ### v74 — AUTO: arquero y lesionados
 - Los lesionados ya no se usan para completar la oncena ni como sustitutos (solo si no queda nadie más; el relleno son EXT). «Incluir» sigue permitiéndolos.
 - El número 1 siempre es arquero: el puesto de GK ya no se convierte en otra posición. Lo ocupa un GK; si no, un entrenable cuyo entrenamiento coincide con el del arquero (p. ej. GK y MID entrenan Rapidez → un entrenable de orden MID puede ir de GK); si no, un EXT. Cuando un entrenable juega de arquero, AUTO lo informa en texto naranja (y con ★ en «Copiar»).
+
+### v75
+- **AUTO:** Calcular y Aplicar en verde; orden Copiar · Bajar ↓ · Calcular · Aplicar · Cerrar. «Bajar ↓» (solo con un cálculo en pantalla) lleva a las alineaciones calculadas.
+- **Alineaciones:** bajo el título de cada alineación: primero los círculos de posiciones y luego «Sustitutos». Botones **Deshacer** y **Rehacer** (a la izquierda de AUTO; también Ctrl+Z / Ctrl+Y fuera de los campos de texto) para los cambios en las alineaciones; los cambios seguidos se agrupan.
