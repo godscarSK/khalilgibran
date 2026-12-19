@@ -107,6 +107,7 @@ button.btn {
   border-radius: 4px; border: 1px solid var(--ink); background: var(--panel); color: var(--ink);
 }
 button.btn.primary.saved { background: #1f8f4a; border-color: #1f8f4a; color: #fff; }
+button.btn.primary.clean { background: #1f8f4a; border-color: #1f8f4a; color: #fff; } button.btn.primary.dirty { background: #d62828; border-color: #d62828; color: #fff; }
 button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.btn:hover { filter: brightness(0.96); }
 button.btn[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
@@ -227,7 +228,8 @@ dialog.dlg {
 #autoDlg .actions .btn[hidden] { display: none; }
 .autot tr.ign td { opacity: .45; } .autot tr.ign td:last-child { opacity: 1; }
 #autoFilt button.todo { font-weight: 800; }
-#autoRun, #autoApply { background: #2b8a3e; border-color: #2b8a3e; color: #fff; font-weight: 800; } #autoRun:hover, #autoApply:hover { background: #237032; border-color: #237032; }
+#autoApply { background: #2b8a3e; border-color: #2b8a3e; color: #fff; font-weight: 800; } #autoApply:hover { background: #237032; border-color: #237032; }
+#autoRun { background: #f2c200; border-color: #d9ad00; color: #1b1b1b; font-weight: 800; } #autoRun:hover { background: #ddb000; border-color: #c29a00; }
 .aplans { scroll-margin-top: 8px; }
 .autot { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 10px; }
 .autot th, .autot td { padding: 4px 8px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; position: static; }
@@ -863,6 +865,7 @@ function parseLineup(i) {
   const s = raw.map(x => x.split("+").slice(0, MAXSUB).map(t => { const [pid, m] = t.trim().split(":"); return pid && pid.trim() ? { p: pid.trim(), m: /^\d{1,3}$/.test(m || "") ? String(+m) : "" } : null; }).filter(Boolean));
   let sp = o && typeof o.p === "string" ? o.p.split(",").slice(0, SLOTS).map(x => x.trim()) : null;
   if (!sp || sp.length < SLOTS || sp.some(x => x !== "" && !SLOT_POS_OPTS.includes(x))) sp = SLOT_POS_DEFAULT.slice();
+  sp[0] = "GK"; for (let j = 1; j < SLOTS; j++) if (sp[j] === "GK") sp[j] = SLOT_POS_DEFAULT[j];   // el 1 siempre es GK y los números 2–11 no pueden serlo
   return { s, p: sp, w: /^\d{4}-\d{2}-\d{2}$/.test(o && o.w) ? o.w : "", y: DAYS.includes(o && o.y) ? o.y : "", k: o && o.k === "A" ? "A" : "C", r: String((o && o.r) || "").slice(0, 30), d: /^\d{4}-\d{2}-\d{2}$/.test(o && o.d) ? o.d : "" };
 }
 let lu = LINEUPS.map((_, i) => parseLineup(i));
@@ -931,7 +934,8 @@ const SYNC_TEXT = { local: "", loaded: "Datos cargados desde la nube.", unsynced
   token: "No se pudo usar la nube: el servicio rechazó la clave. Usa la misma contraseña que en la página del plantel." };
 const hhmm = d => d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
 const syncText = () => (sync.state === "ok" ? SYNC_TEXT.ok + (sync.okAt ? " a las " + hhmm(sync.okAt) : "") + "." : (SYNC_TEXT[sync.state] || "")) + (sync.detail && (sync.state === "offline" || sync.state === "token") ? " Motivo: " + sync.detail : "");
-function setSyncState(st, detail = "") { if (st === "ok") sync.okAt = new Date(); sync.state = st; sync.detail = detail; const el = document.getElementById("syncMsg"); if (el) el.textContent = syncText() ? " " + syncText() : ""; }
+function syncBtnUpdate() { const b = document.getElementById("syncBtn"); if (!b || b.disabled) return; const st = sync.state, dirty = st === "unsynced" || st === "offline" || st === "token", clean = st === "ok" || st === "loaded"; b.classList.toggle("dirty", dirty); b.classList.toggle("clean", clean); b.textContent = clean ? "Todo Guardado" : "Guardar Datos"; }
+function setSyncState(st, detail = "") { if (st === "ok") sync.okAt = new Date(); sync.state = st; sync.detail = detail; syncBtnUpdate(); const el = document.getElementById("syncMsg"); if (el) el.textContent = syncText() ? " " + syncText() : ""; }
 function explainSync(err) {
   const m = String(err && err.message || err);
   if (err && err.name === "AbortError") return "el servicio tardó más de 15 s en responder (inténtalo de nuevo).";
@@ -1108,12 +1112,8 @@ async function saveNow() {
   saveLin();
   while (sync.busy) await new Promise(r => setTimeout(r, 100));
   await pushDirty();
-  b.disabled = false; b.textContent = old;
-  if (sync.state === "ok") {
-    toast("Datos guardados a las " + hhmm(sync.okAt));
-    b.classList.add("saved"); b.textContent = "✓ Guardado";
-    clearTimeout(saveNow.tm); saveNow.tm = setTimeout(() => { b.classList.remove("saved"); b.textContent = old; }, 3000);
-  }
+  b.disabled = false; b.textContent = old; syncBtnUpdate();
+  if (sync.state === "ok") toast("Datos guardados a las " + hhmm(sync.okAt));
   else toast("No se pudo guardar" + (sync.detail ? ": " + sync.detail : ". Revisa el mensaje bajo el título."), 9000);
 }
 
@@ -1195,7 +1195,7 @@ function flags(p) {
     + (p.red ? `<span class="flg redcard" title="Tarjeta roja: suspendido" role="img" aria-label="Tarjeta roja, suspendido"></span>` : "");
 }
 const chipHtml = (p, t) => `<span class="chip"${t ? ` data-t="${t}"` : ""} data-pid="${esc(p.pid)}" title="${esc(p.full)}${t ? " · entrenando " + t : ""} · toca para ver ${p.jr ? "sus datos" : "sus skills"}"><span class="grip" aria-hidden="true">⠿</span><span class="nm">${esc(p.label)}</span>${flags(p)}</span>`;
-const spSelect = (i, j) => { const v = lu[i].p[j]; return `<select class="ptag sp"${v ? ` data-v="${v}"` : ""} data-sp="${i},${j}" aria-label="Posición del puesto ${j + 1} de ${esc(LINEUPS[i].name)}"><option value=""${v ? "" : " selected"}>—</option>${SLOT_POS_OPTS.map(o => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`; };
+const spSelect = (i, j) => { const v = lu[i].p[j]; if (j === 0) return `<span class="ptag sp" data-v="GK" title="El número 1 siempre juega de arquero (GK)">GK</span>`; return `<select class="ptag sp"${v ? ` data-v="${v}"` : ""} data-sp="${i},${j}" aria-label="Posición del puesto ${j + 1} de ${esc(LINEUPS[i].name)}"><option value=""${v ? "" : " selected"}>—</option>${SLOT_POS_OPTS.filter(o => o !== "GK").map(o => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`; };
 const posTag = pid => { if (isJrPid(pid)) { const m = jPos[pid.slice(1)]; return m ? `<span class="jmk" data-m="${m}" title="Marca puesta en la página Juveniles">${JMARKS[m]}</span>` : `<span class="jmk" style="visibility:hidden">?</span>`; } const v = estPos[pid]; return v ? `<span class="ptag" data-v="${v}" title="${isJrPid(pid) ? "Posición marcada en Juveniles" : "Posición asignada en el Plantel"}">${v}</span>` : `<span class="ptag" style="visibility:hidden">—</span>`; };
 const jInfo = p => `<span class="jd" title="Nivel · Edad · Semanas Entrenadas">${Number.isFinite(p.skill) ? p.skill : "—"} · ${Number.isFinite(p.age) ? p.age : "—"} · ${Number.isFinite(p.weeksIn) ? p.weeksIn : "—"}</span>`;
 
@@ -1301,7 +1301,7 @@ function entHtml(i, j, k) {
   const mv = e.m !== "" ? e.m : String(entMin(es, e));
   return `<span class="ent${state.sel === e.p ? " sel" : ""}${swCls(e.p)}" data-l="${i}" data-j="${j}" data-k="${k}" data-pid="${esc(e.p)}">${chip}${trnWarn(i, j, e.p)}`
     + `<input class="min${e.m !== "" ? " man" : ""}" type="text" inputmode="numeric" maxlength="3" value="${mv}" data-min="${i},${j},${k}" aria-label="Minutos de ${esc(name)}" title="Minutos que jugará (si no los cambias: 90 con un jugador en el número, 45 con dos, 30 con tres)"><span class="mu" aria-hidden="true">′</span>`
-    + `<span class="sp-fill"></span><button class="x" type="button" data-x="${i},${j},${k}" aria-label="Quitar a ${esc(name)} de ${esc(LINEUPS[i].name)}" title="Quitar">✕</button></span>`;
+    + (estPos[e.p] === "EXT" ? '<span class="adot x" title="Extra (EXT)"></span>' : "") + `<span class="sp-fill"></span><button class="x" type="button" data-x="${i},${j},${k}" aria-label="Quitar a ${esc(name)} de ${esc(LINEUPS[i].name)}" title="Quitar">✕</button></span>`;
 }
 function renderSlots() {
   readEntrenamiento();
@@ -1340,7 +1340,8 @@ function renderEntBox() {
 const AUTO_KEY = "equipo:auto", AUTO_UNDO = "equipo:autoundo";
 const BASE_POS = ["GK", "DEF", "DEF", "DEF", "MID", "MID", "DEF", "MID", "ATT", "ATT", "MID"];
 const POS_MAX = { GK: 1, DEF: 5, MID: 5, ATT: 3 };
-const AUTO_MODES = [["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["N", "Ninguno"], ["CT", "Corner Tactic"]];
+const AUTO_MODES = [["N", "—"], ["T", "Titulares"], ["E", "Entrenables"], ["X", "Extras"], ["CT", "Corner Tactic"]];
+const modeName = v => v === "N" ? "sin prioridad" : (AUTO_MODES.find(m => m[0] === v) || [0, v])[1];
 const AUTO_TGT_ENT = 92, AUTO_TGT_TIT = 71, AUTO_STINT = 22, AUTO_DEFMIN = 360;
 const autoCfg = { inc: {}, sort: { k: "", d: 1 }, filt: [], rows: {}, games: [0, 1, 2, 3].map(() => ({ on: true, done: false, k: "C", mode: "T" })) };
 let autoRes = null;
@@ -1714,7 +1715,7 @@ function autoRun() {
   const lines = games.map((g, i) => {
     const pl = plans[i]; if (!pl) return g.on && g.done ? `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ya jugado</small></h3><p>Se usa la alineación guardada.</p></section>` : "";
     const rows = pl.s.map((es, j) => { if (!es.length) return ""; const mins = minsArr(es.map(e => ({ ...e }))); const nm = k => (byPid.get(es[k].p) || {}).name || es[k].p; const dot = k => { const q = byPid.get(es[k].p) || {}; return q.ent ? '<span class="adot e" title="Entrenable"></span>' : q.mark === "EXT" ? '<span class="adot x" title="Extra"></span>' : ""; }; return `<li><b>${j + 1}</b> <span class="ptag" data-v="${pl.p[j]}">${pl.p[j]}</span> ${es.map((e, k) => `${esc(nm(k))}${dot(k)} ${mins[k]}′`).join(" → ")}</li>`; }).join("");
-    return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${AUTO_MODES.find(m => m[0] === g.mode)[1]}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
+    return `<section class="aplan"><h3>${esc(g.name)} <small>${LINEUPS[i].day} · ${g.k === "A" ? "Amistoso" : "Oficial"} · ${modeName(g.mode)}</small> <span class="nsub${pl.subs > 5 ? " over" : ""}">Sustitutos: ${pl.subs}</span></h3><ol>${rows}</ol></section>`;
   }).join("");
   const tot = { ...AUTO_MINS0 }; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
   pls.filter(p => !p.ent && p.tit && (tot[p.pid] || 0) > 180).forEach(p => notes.push(`${p.name} juega ${tot[p.pid]}′ (más de 180′): no hay suficientes jugadores de ${p.pos} para repartir`));
@@ -1732,7 +1733,7 @@ function autoRun() {
 function autoText() {
   const { plans, notes, hl = [], ev, games } = autoRes, pls = autoPlayers(), by = new Map(pls.map(p => [p.pid, p]));
   const L = [`AUTO — ${new Date().toLocaleString("es-CL")}`, "", "PARTIDOS"];
-  games.forEach((g, i) => L.push(`${g.name} (${LINEUPS[i].day}): ${!g.on ? "no incluido" : g.done ? "ya jugado" : (g.k === "A" ? "Amistoso" : "Oficial") + " · " + AUTO_MODES.find(m => m[0] === g.mode)[1]}`));
+  games.forEach((g, i) => L.push(`${g.name} (${LINEUPS[i].day}): ${!g.on ? "no incluido" : g.done ? "ya jugado" : (g.k === "A" ? "Amistoso" : "Oficial") + " · " + modeName(g.mode)}`));
   L.push("", "JUGADORES (marca | orden | titular | edad | estado)");
   pls.slice().sort((a, b) => MKORD(a.mark) - MKORD(b.mark) || a.name.localeCompare(b.name, "es")).forEach(p => L.push(`${p.name} | ${p.mark || "—"} | ${p.pos} | ${p.tit ? "sí" : "no"} | ${p.age ?? "?"} | ${p.ign ? "IGNORADO" : p.inj ? "lesionado" : p.susp ? "suspendido" : (autoCfg.inc[p.pid] ? "incluido (estaba lesionado/suspendido)" : "-")}`));
   const tot = { ...AUTO_MINS0 }; plans.forEach(pl => { if (!pl) return; pl.s.forEach(es => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); es.forEach((e, k) => { tot[e.p] = (tot[e.p] || 0) + mm[k]; }); }); });
@@ -1741,7 +1742,7 @@ function autoText() {
   if (notes.length || hl.length) { L.push("", "AVISOS"); [...new Set(hl)].forEach(n => L.push("★ " + n)); notes.forEach(n => L.push("- " + n)); }
   plans.forEach((pl, i) => {
     if (!pl) return;
-    L.push("", `${games[i].name} (${LINEUPS[i].day}) — ${games[i].k === "A" ? "Amistoso" : "Oficial"}, ${AUTO_MODES.find(m => m[0] === games[i].mode)[1]}, sustitutos: ${pl.subs}`);
+    L.push("", `${games[i].name} (${LINEUPS[i].day}) — ${games[i].k === "A" ? "Amistoso" : "Oficial"}, ${modeName(games[i].mode)}, sustitutos: ${pl.subs}`);
     pl.s.forEach((es, j) => { if (!es.length) return; const mm = minsArr(es.map(e => ({ ...e }))); L.push(`${j + 1} ${pl.p[j]} ` + es.map((e, k) => { const q = by.get(e.p) || {}; return `${q.name || e.p}${q.ent ? " [ENT]" : q.mark === "EXT" ? " [EXT]" : ""} ${mm[k]}′`; }).join(" → ")); });
   });
   return L.join("\n");
@@ -1846,7 +1847,7 @@ function swapWarn(a, b) {
     const ea = findIn(i, a), eb = findIn(i, b); if (!ea && !eb) return;
     if (ea && eb) {
       if (ea.j === eb.j) return;                                   // mismo lugar: misma posición
-      if (ea.k === 0 && eb.k === 0) return;                        // titulares: cambian de lugar y conservan su posición
+      if (ea.k === 0 && eb.k === 0 && ea.j !== 0 && eb.j !== 0) return;   // titulares de campo: cambian de lugar y conservan su posición
       const pa = lu[i].p[ea.j], pb = lu[i].p[eb.j];
       if (pa !== pb) out.push(`${l.name}: ${swName(a)} (${pa}) y ${swName(b)} (${pb}) quedarían en la posición del otro.`);
     } else {
@@ -1864,7 +1865,7 @@ function swapPlayersAll(a, b) {
     const S = lu[i].s;
     if (ea && eb) {                                  // los dos están: cambian de lugar y cada uno conserva su posición
       S[ea.j][ea.k].p = b; S[eb.j][eb.k].p = a;
-      if (ea.k === 0 && eb.k === 0 && ea.j !== eb.j) { const P = lu[i].p; [P[ea.j], P[eb.j]] = [P[eb.j], P[ea.j]]; }
+      if (ea.k === 0 && eb.k === 0 && ea.j !== eb.j && ea.j !== 0 && eb.j !== 0) { const P = lu[i].p; [P[ea.j], P[eb.j]] = [P[eb.j], P[ea.j]]; }
     } else if (ea) S[ea.j][ea.k].p = b; else S[eb.j][eb.k].p = a;   // solo está uno: el otro ocupa su lugar
     saveLineup(i); n++;
   });
@@ -1898,7 +1899,7 @@ function dropEntry(i, j, k, pid) {
   const S = lu[i].s, tgt = S[j][k], ex = findIn(i, pid);
   if (!tgt) { S[j].push(ex ? S[ex.j].splice(ex.k, 1)[0] : { p: pid, m: "" }); }
   else if (ex && ex.j === j && ex.k === k) return false;
-  else if (ex) { const a = S[ex.j][ex.k]; S[ex.j][ex.k] = tgt; S[j][k] = a; if (ex.k === 0 && k === 0 && ex.j !== j) { const P = lu[i].p; [P[ex.j], P[j]] = [P[j], P[ex.j]]; } }   // cada titular conserva su posición
+  else if (ex) { const a = S[ex.j][ex.k]; S[ex.j][ex.k] = tgt; S[j][k] = a; if (ex.k === 0 && k === 0 && ex.j !== j && ex.j !== 0 && j !== 0) { const P = lu[i].p; [P[ex.j], P[j]] = [P[j], P[ex.j]]; } }   // cada titular conserva su posición
   else S[j][k] = { p: pid, m: "" };
   saveLineup(i); return true;
 }
@@ -2160,6 +2161,7 @@ function init() {
     if (yy) { lu[+yy.dataset.y].y = yy.value; saveLineup(+yy.dataset.y); return; }
     const sp = e.target.closest("[data-sp]"); if (!sp) return;
     const [i, j] = sp.dataset.sp.split(",").map(Number);
+    if (j === 0 || sp.value === "GK") { renderAll(); return; }
     lu[i].p[j] = sp.value; saveLineup(i); renderAll();
   });
   $("#lineups").addEventListener("input", e => {

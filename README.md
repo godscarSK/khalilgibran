@@ -432,3 +432,7 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 ### v75
 - **AUTO:** Calcular y Aplicar en verde; orden Copiar · Bajar ↓ · Calcular · Aplicar · Cerrar. «Bajar ↓» (solo con un cálculo en pantalla) lleva a las alineaciones calculadas.
 - **Alineaciones:** bajo el título de cada alineación: primero los círculos de posiciones y luego «Sustitutos». Botones **Deshacer** y **Rehacer** (a la izquierda de AUTO; también Ctrl+Z / Ctrl+Y fuera de los campos de texto) para los cambios en las alineaciones; los cambios seguidos se agrupan.
+
+### v76
+- **AUTO:** en Prioridad, la primera opción es «—» (antes «Ninguno»); Calcular es amarillo.
+- **Alineaciones:** el número 1 siempre es GK (fijo) y los números 2–11 no admiten GK (también se corrigen datos guardados antes); al intercambiar un jugador de campo con el arquero no se intercambian las posiciones. Los EXT en las alineaciones llevan el punto negro de AUTO. «Guardar Datos» es rojo con cambios por guardar y verde «Todo Guardado» cuando no los hay.
