@@ -221,7 +221,11 @@ async function readComparisons(prev, weekStart) {
     const listOf = d => Array.isArray(d) ? d : (d && typeof d === "object" ? (["items", "comparisons", "data", "results", "collection", "list"].map(k => d[k]).find(Array.isArray) || Object.values(d).find(v => Array.isArray(v) && v.length && typeof v[0] === "object")) : null);
     const oldL = keep ? listOf(prev.comparisons.data) : null, newL = listOf(data);
     let newIdx = [];
-    if (oldL && newL) { const seen = new Set(oldL.map(x => JSON.stringify(x))); newL.forEach((x, i) => { if (!seen.has(JSON.stringify(x))) newIdx.push(i); }); }
+    // La identidad de una estimación son sus campos propios (semana, juveniles, resultado, nivel del DT), no la fila completa:
+    // el resto de los datos (edad, skills…) cambia cada semana y marcaría todo como nuevo.
+    const flat = (o, p = "", out = {}, d = 0) => { if (o == null || typeof o !== "object" || d > 5) { out[p] = o; return out; } for (const [k, v] of Object.entries(o)) flat(v, p ? p + "." + k : k, out, d + 1); return out; };
+    const sig = x => { const q = flat(x); return JSON.stringify(Object.keys(q).filter(k => /^week$|(^|\.)result$|coach\.level$|(^|\.)id$|junior_?id$|juniorB.*fullName\.full$/i.test(k)).sort().map(k => [k, q[k]])); };
+    if (oldL && newL) { const seen = new Set(oldL.map(sig)); newL.forEach((x, i) => { if (!seen.has(sig(x))) newIdx.push(i); }); }
     return { fetchedAt: new Date().toISOString(), path: "/junior/school/comparisons", data, newIdx };
   } catch (e) {
     console.warn(`  Aviso: no pude leer las estimaciones del DT (${e.message}).`);

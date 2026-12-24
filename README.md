@@ -436,3 +436,8 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 ### v76
 - **AUTO:** en Prioridad, la primera opción es «—» (antes «Ninguno»); Calcular es amarillo.
 - **Alineaciones:** el número 1 siempre es GK (fijo) y los números 2–11 no admiten GK (también se corrigen datos guardados antes); al intercambiar un jugador de campo con el arquero no se intercambian las posiciones. Los EXT en las alineaciones llevan el punto negro de AUTO. «Guardar Datos» es rojo con cambios por guardar y verde «Todo Guardado» cuando no los hay.
+
+### v77
+- **Entrenamiento:** en la Planificación individual, nueva sección «Talento en la escuela» (Talento y R2 del jugador al egresar, leídos de Egresados en la nube; si no hay registro: «El talento de la escuela no se encuentra registrado para este jugador»).
+- **Juveniles – Estimaciones del DT:** Talento y R2 se completan desde Egresados cuando el juvenil ya no está en la tabla Juveniles (si no hay en ninguna, «—»; también se completa el nombre).
+- **«Nuevo»:** `fetch-team.mjs` ahora compara cada estimación por sus campos propios (semana, juveniles, resultado, nivel del DT) y no por la fila completa; y la página, si recibe datos antiguos con casi todo marcado, solo marca la última semana.

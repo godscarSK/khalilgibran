@@ -248,6 +248,7 @@ dialog.dlg {
 }
 dialog.dlg::backdrop { background: rgba(10, 20, 30, .55); }
 dialog.dlg h2 { margin: 0 0 6px; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-size: 2rem; line-height: 1; font-weight: 700; }
+.schtal { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; } .schtal h3 { margin: 0 0 4px; font-size: 1rem; } .schtal p { margin: 0; } .schtal .muted, .schtal small { color: var(--muted); }
 dialog.dlg .hint { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
 dialog.dlg .field { margin-bottom: 12px; }
 dialog.dlg .field input { width: 100%; background: var(--bg); min-height: 40px; }
@@ -1122,6 +1123,53 @@ async function estCall(params) {
   if (!j.ok) throw new Error(j.error || "error");
   return j;
 }
+// ── Talento en la escuela: viene de Egresados (Juveniles), guardados en la nube como «f<id>» (o «e<id>» los antiguos) ──
+const egrCloud = { st: "idle", rows: [] };   // idle | loading | ok | err
+const egrTok = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim().split(" ").sort().join(" ");
+function egrRegress(text) {
+  const parts = String(text || "").split(",");
+  const pts = parts.map((v, x) => [x, Number(v.trim().replace(",", "."))]).filter(([, y], i) => parts[i].trim() !== "" && Number.isFinite(y));
+  const n = pts.length; if (n < 2) return null;
+  const mx = pts.reduce((a, [x]) => a + x, 0) / n, my = pts.reduce((a, [, y]) => a + y, 0) / n, sxx = pts.reduce((a, [x]) => a + (x - mx) ** 2, 0); if (!sxx) return null;
+  const b = pts.reduce((a, [x, y]) => a + (x - mx) * (y - my), 0) / sxx, a = my - b * mx;
+  const sst = pts.reduce((q, [, y]) => q + (y - my) ** 2, 0), sse = pts.reduce((q, [x, y]) => q + (y - (a + b * x)) ** 2, 0);
+  return { b, r2: sst ? 1 - sse / sst : null };
+}
+async function egrLoad() {
+  if (egrCloud.st !== "idle" || !CONFIG.estUrl || !sync.key) return;
+  egrCloud.st = "loading";
+  try {
+    const j = await estCall({ action: "glist" });
+    if (!Array.isArray(j.items) || (j.version || 0) < 6) throw new Error("antiguo");
+    const byId = new Map();
+    for (const it of j.items) { const m = /^([ef])(\d+)$/.exec(it.pid); if (!m) continue; if (m[1] === "e" && byId.has(m[2])) continue; try { byId.set(m[2], JSON.parse(await decEst(it.v))); } catch {} }
+    egrCloud.rows = [...byId.values()]; egrCloud.st = "ok";
+  } catch { egrCloud.st = "err"; }
+  render();
+}
+// Talento y R2 del egresado: se calculan del Progreso guardado y, si no se puede, se usa lo guardado.
+function schoolTalent(tr) {
+  if (egrCloud.st !== "ok") return { st: egrCloud.st };
+  const tok = egrTok(fullName(tr)), tt = tok.split(" ");
+  let m = egrCloud.rows.filter(r => egrTok(r.n) === tok);
+  if (!m.length) m = egrCloud.rows.filter(r => { const rt = egrTok(r.n).split(" "); return rt.length >= 2 && (rt.every(x => tt.includes(x)) || tt.every(x => rt.includes(x))); });
+  m.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  for (const r of m) {
+    const g = egrRegress(r.p), te = g && g.b ? 1 / g.b : (r.te === "" || r.te == null ? null : Number(r.te)), r2 = g && g.r2 != null ? g.r2 : (r.r2 === "" || r.r2 == null ? null : Number(r.r2));
+    if (Number.isFinite(te) || Number.isFinite(r2)) return { st: "ok", te: Number.isFinite(te) ? te : null, r2: Number.isFinite(r2) ? r2 : null, d: r.d };
+  }
+  return { st: "none" };
+}
+const nfSch = (n, d) => new Intl.NumberFormat("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+function schoolTalentHtml(tr) {
+  const x = schoolTalent(tr); let body;
+  if (x.st === "ok") body = `<p>Talento: <b>${x.te == null ? "—" : nfSch(x.te, 2)}</b> &nbsp;·&nbsp; R2: <b>${x.r2 == null ? "—" : nfSch(x.r2, 3)}</b>${x.d ? ` <small class="muted">(egresó el ${esc(dmy(x.d))})</small>` : ""}</p>`;
+  else if (x.st === "none") body = `<p class="muted">El talento de la escuela no se encuentra registrado para este jugador</p>`;
+  else if (x.st === "err") body = `<p class="muted">No se pudo consultar Egresados en la nube. El talento de la escuela no se encuentra disponible por ahora.</p>`;
+  else if (x.st === "loading") body = `<p class="muted">Consultando Egresados…</p>`;
+  else body = `<p class="muted">El talento de la escuela no se encuentra registrado para este jugador</p>`;
+  return `<section class="schtal" aria-label="Talento en la escuela"><h3>Talento en la escuela</h3>${body}</section>`;
+}
 // la planificación que se sube a la nube es la última confirmada con «Guardar» (p.cf); lo pendiente queda solo en este navegador
 const cfOf = p => p.cf || p;
 const recOf = p => ({ k: p.k, lay: p.lay, plan: cfOf(p).plan || "", pid: p.pid == null ? null : p.pid, rows: p.rows, ...(p.arch ? { arch: 1 } : {}), ...(cfOf(p).pl && Object.keys(cfOf(p).pl).length ? { pl: cfOf(p).pl } : {}), ...(p.tm && Object.keys(p.tm).length ? { tm: p.tm } : {}), ...(p.sv && Object.keys(p.sv).length ? { sv: p.sv } : {}), ...(p.pp ? { pp: p.pp } : {}) });
@@ -1572,6 +1620,7 @@ function planHtml(tr) {
       <button class="btn" type="button" data-plact="copy" title="Copia esta planificación a otros jugadores">Copiar a otros jugadores…</button>
       <button class="btn" type="button" data-plact="clear" title="Deja las semanas 2 a 13 sin definir">Limpiar</button></div>
     <div class="tablewrap ent dense planwrap"><table id="planTbl"><thead class="two"><tr class="grp">${groups}</tr><tr class="cols">${th}</tr></thead><tbody>${body}</tbody></table></div>
+    ${schoolTalentHtml(tr)}
     ${saleHistHtml(tr)}
     <details class="tm"${pj.ti.some(x => x.manual != null || x.use === null) ? " open" : ""}><summary>Talento por skill para la proyección</summary>
       <p class="hint">La proyección usa el último Talento por skill calculado (el más actual, en las mismas unidades de la columna «Talento por skill»: semanas de entreno por nivel). Si una skill aún no tiene uno, puedes ingresarlo a mano. Cuando ya hay un talento calculado, el valor manual no se usa y aparece con «!». Si el último calculado tiene más de 13 semanas, se da prioridad al manual (si lo hay).</p>
@@ -1942,6 +1991,7 @@ async function load(force) {
   }
   setNotices(notices); setStatus("");
   render();
+  egrLoad();
   if (T && T.dirty.length) pushDirty(); else if (T && sync.key) setSyncState(sync.state === "offline" ? "offline" : "ok");
 }
 

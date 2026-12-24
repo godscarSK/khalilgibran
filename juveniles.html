@@ -815,12 +815,21 @@ function cmpBuild() {
   const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const tok = t => norm(t).split(" ").sort().join(" ");
   const byName = new Map(state.players.map(p => [norm(p.name), p])), byTok = new Map(state.players.map(p => [tok(p.name), p]));
-  const talent = pl => pl ? regCol("treal", progOf(pl)).t : "", r2 = pl => pl ? regCol("r2", progOf(pl)).t : "", wk = pl => pl ? cellText(pl, "weeksIn") : "";
-  const newSet = new Set(Array.isArray(c.newIdx) ? c.newIdx : []);
+  // Talento Estimado y R2: de la tabla Juveniles y, si el juvenil ya no está ahí, de Egresados (si no hay en ninguna, queda vacío → «—»)
+  const eg = (pl, id, name) => (pl && pl.id != null && egrFind(pl.id, "")) || egrFind(id, name);
+  const talent = (pl, e) => { const t = pl ? regCol("treal", progOf(pl)).t : ""; if (t) return t; const x = e && egrCalc(e).te; return x == null ? "" : nf2.format(x); };
+  const r2 = (pl, e) => { const t = pl ? regCol("r2", progOf(pl)).t : ""; if (t) return t; const x = e && egrCalc(e).r2; return x == null ? "" : nf3.format(x); };
+  const wk = pl => pl ? cellText(pl, "weeksIn") : "";
+  let newSet = new Set(Array.isArray(c.newIdx) ? c.newIdx : []);
+  { // datos marcados por una versión antigua: si casi todo figura como nuevo, solo se considera nueva la última semana
+    const wks = flat.map(f => Number(f.week)).filter(Number.isFinite), mx = wks.length ? Math.max(...wks) : null;
+    if (mx != null && flat.length > 5 && newSet.size >= flat.length * 0.9) newSet = new Set(flat.map((f, i) => Number(f.week) === mx ? i : -1).filter(i => i >= 0));
+  }
   cmpIdx.rows = flat.map((f, ix) => {
     const id = idCol ? String(f[idCol]) : "", pa = byId.get(id), bn = f["juniorB.fullName.full"] ?? "";
     const pb = (bCol && byId.get(String(f[bCol]))) || byName.get(norm(bn)) || byTok.get(tok(bn)) || null;
-    return { isNew: newSet.has(ix), id, idB: pb && pb.id != null ? String(pb.id) : "", week: f.week ?? "", a: (pa || {}).name || "", ta: talent(pa), ra: r2(pa), sa: wk(pa), b: bn || (pb || {}).name || "", tb: talent(pb), rb: r2(pb), sb: wk(pb), res: f.result ?? "", dt: f["coach.level"] ?? "" };
+    const ea = pa ? null : eg(null, id, ""), eb = pb ? null : eg(null, bCol ? String(f[bCol]) : "", bn);
+    return { isNew: newSet.has(ix), id, idB: pb && pb.id != null ? String(pb.id) : "", week: f.week ?? "", a: (pa || {}).name || (ea || {}).n || "", ta: talent(pa, ea), ra: r2(pa, ea), sa: wk(pa), b: bn || (pb || {}).name || (eb || {}).n || "", tb: talent(pb, eb), rb: r2(pb, eb), sb: wk(pb), res: f.result ?? "", dt: f["coach.level"] ?? "" };
   });
   const add = (id, r) => { if (!id) return; if (!cmpIdx.by.has(id)) cmpIdx.by.set(id, []); const l = cmpIdx.by.get(id); if (!l.includes(r)) l.push(r); };
   cmpIdx.rows.forEach(r => { add(r.id, r); add(r.idB, r); });
@@ -912,6 +921,27 @@ async function archiveListos() {
   }
 }
 let egrRows = [];
+// Egresados en memoria para completar Talento y R2 en las Estimaciones del DT (se leen de la nube una vez por visita).
+let egrCache = null;
+const egrNorm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const egrTok = t => egrNorm(t).split(" ").sort().join(" ");
+function egrFind(id, name) {
+  if (!egrCache) return null;
+  if (id != null && id !== "" && egrCache.byId.has(String(id))) return egrCache.byId.get(String(id));
+  return name ? (egrCache.byTok.get(egrTok(name)) || null) : null;
+}
+async function egrCacheLoad() {
+  if (egrCache || !CONFIG.estUrl || !sync.key) return;
+  try {
+    const j = await estCall({ action: "glist" });
+    if (!Array.isArray(j.items) || (j.version || 0) < 6) return;
+    const byId = new Map();
+    for (const it of j.items) { const m = /^([ef])(\d+)$/.exec(it.pid); if (!m) continue; if (m[1] === "e" && byId.has(m[2])) continue; try { byId.set(m[2], { ...JSON.parse(await decV(it.v)), id: m[2] }); } catch {} }
+    const byTok = new Map(); [...byId.values()].sort((a, b) => String(a.d).localeCompare(String(b.d))).forEach(r => byTok.set(egrTok(r.n), r));
+    egrCache = { byId, byTok };
+    if ($("#cmpDlg").open) cmpOpen();
+  } catch {}
+}
 // Talento Estimado, R2 y Semanas Entrenadas se calculan al momento desde el Progreso guardado (si no se puede, se usa el valor guardado antes, si lo hay).
 function egrCalc(r) {
   const te = regCol("treal", r.p).v, q = regCol("r2", r.p).v;
@@ -1353,6 +1383,7 @@ async function load() {
   if (estPromise) { try { await estPromise; } catch {} }
   autoAppend();
   await archiveListos();
+  egrCacheLoad();
 }
 
 /* ─────────────── Vista ─────────────── */
