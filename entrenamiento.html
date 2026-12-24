@@ -246,6 +246,8 @@ dialog.dlg {
   width: min(420px, calc(100vw - 32px)); padding: 22px; border: 2px solid var(--ink); border-radius: 6px;
   background: var(--panel); color: var(--ink);
 }
+dialog.reg { width: min(980px, calc(100vw - 24px)); max-height: 92vh; overflow: auto; }
+#regWrap { max-height: 60vh; margin-bottom: 12px; } #regWrap tr.pick { cursor: pointer; } #regWrap tr.pick:hover td { background: color-mix(in srgb, var(--accent) 12%, transparent); } #regWrap td.l, #regWrap th.l { text-align: left; }
 dialog.dlg::backdrop { background: rgba(10, 20, 30, .55); }
 dialog.dlg h2 { margin: 0 0 6px; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-size: 2rem; line-height: 1; font-weight: 700; }
 .schtal { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; } .schtal h3 { margin: 0 0 4px; font-size: 1rem; } .schtal p { margin: 0; } .schtal .muted, .schtal small { color: var(--muted); }
@@ -644,7 +646,7 @@ section.rtab.indplan thead tr th.pname { background: #c9457f; color: #fff; font-
     <div class="actions" role="group" aria-label="Acciones">
       <button class="btn" id="forgetPw" type="button" hidden title="Olvidar la contraseña en este navegador">Bloquear</button>
       <button class="btn" id="add" type="button" title="Agregar a un jugador del plantel al seguimiento">Agregar jugador</button>
-      <button class="btn" id="reset" type="button" title="Vuelve al historial original, también en la nube y en tus otros dispositivos">Restablecer</button>
+      <button class="btn" id="regBtn" type="button" title="Respaldo en la nube de los entrenamientos de los jugadores, incluso de los que ya no están en el plantel">Respaldos</button>
       <button class="btn primary" id="copy" type="button" title="Copiar la tabla visible para pegarla en una planilla (CSV)">CSV</button>
     </div>
   </section>
@@ -713,6 +715,13 @@ section.rtab.indplan thead tr th.pname { background: #c9457f; color: #fff; font-
       <button class="btn primary" type="submit">Copiar</button>
     </div>
   </form>
+</dialog>
+<dialog id="regDlg" class="dlg reg" aria-labelledby="regTitle">
+  <h2 id="regTitle">Respaldos de entrenamientos</h2>
+  <p class="hint" id="regHint">Se guardan solos en la nube (cada vez que abres esta página y cambia algo) los entrenamientos de los jugadores que tienes en seguimiento. Aquí puedes verlos aunque ya no estén en el plantel.</p>
+  <p class="msg" id="regMsg" role="status"></p>
+  <div class="tablewrap" id="regWrap"></div>
+  <div class="actions"><button class="btn" id="regBack" type="button" hidden>← Volver a la lista</button><button class="btn" id="regCopy" type="button" hidden>Copiar tabla</button><button class="btn primary" id="regClose" type="button">Cerrar</button></div>
 </dialog>
 <dialog id="addDlg" class="dlg" aria-labelledby="addTitle">
   <form id="addForm">
@@ -1170,6 +1179,59 @@ function schoolTalentHtml(tr) {
   else body = `<p class="muted">El talento de la escuela no se encuentra registrado para este jugador</p>`;
   return `<section class="schtal" aria-label="Talento en la escuela"><h3>Talento en la escuela</h3>${body}</section>`;
 }
+// ── Respaldo de entrenamientos en la nube («t<id>» en la hoja de Egresados) y su registro ──
+const ASIG_KEY = "entrenamiento:archsig";
+async function archiveTrainings() {
+  if (!CONFIG.estUrl || !sync.key || !T) return;
+  let sig = {}; try { sig = JSON.parse(localStorage.getItem(ASIG_KEY) || "{}") || {}; } catch {}
+  let n = 0; const big = [];
+  for (const p of live()) {
+    if (p.local || !p.rows || !p.rows.length) continue;
+    const s = p.rows.length + "|" + JSON.stringify(p.rows).length; if (sig[p.id] === s) continue;
+    const rec = { k: p.k, n: fullName(p), pid: p.pid == null ? null : p.pid, lay: p.lay, plan: cfOf(p).plan || "", rows: p.rows, ad: new Date().toISOString().slice(0, 10) };
+    const v = await encRec(rec); if (v.length > 8000) { big.push(p.k); continue; }
+    try { const r = await estCall({ action: "gset", pid: "t" + p.id, v, t: Date.now(), over: "1", token: sync.token }); if (r.saved !== true) break; } catch { break; }
+    sig[p.id] = s; n++;
+  }
+  try { localStorage.setItem(ASIG_KEY, JSON.stringify(sig)); } catch {}
+  if (n) toast(`Respaldo de entrenamientos actualizado: ${n} jugador${n === 1 ? "" : "es"}.`);
+  if (big.length) toast(`No se respaldó a ${big.join(", ")}: el historial es demasiado largo (máx. 8000 caracteres).`);
+}
+let regItems = [], regCur = null;
+const regDate = s => s ? dmy(s) : "—";
+async function regOpen() {
+  const dlg = $("#regDlg"); if (!dlg.open) dlg.showModal();
+  if (document.activeElement && document.activeElement !== dlg) document.activeElement.blur();
+  $("#regMsg").textContent = ""; $("#regBack").hidden = true; $("#regCopy").hidden = true; regCur = null;
+  if (!CONFIG.estUrl || !sync.key) { $("#regWrap").innerHTML = ""; $("#regMsg").textContent = "No hay conexión con la nube."; return; }
+  $("#regWrap").innerHTML = ""; $("#regMsg").textContent = "Cargando…";
+  try {
+    const j = await estCall({ action: "glist" });
+    if (!Array.isArray(j.items) || (j.version || 0) < 6) throw new Error("antiguo");
+    regItems = [];
+    for (const it of j.items) { const m = /^t([a-z0-9]{1,36})$/.exec(it.pid); if (!m) continue; try { regItems.push({ id: m[1], ...(await decRec(it.v)) }); } catch {} }
+    regItems.sort((a, b) => String(a.n || a.k).localeCompare(String(b.n || b.k), "es"));
+    $("#regMsg").textContent = ""; regList();
+  } catch { $("#regMsg").textContent = "No se pudo consultar la nube (hace falta est-sync.gs versión 6 o posterior)."; }
+}
+function regList() {
+  regCur = null; $("#regBack").hidden = true; $("#regCopy").hidden = true;
+  if (!regItems.length) { $("#regWrap").innerHTML = ""; $("#regMsg").textContent = "Todavía no hay respaldos. Se crean solos al abrir esta página con conexión a la nube."; return; }
+  const inRoster = id => T && T.players.some(p => p.id === id && !p.arch);
+  $("#regWrap").innerHTML = `<table><thead><tr><th class="l">Jugador</th><th>Semanas</th><th>Desde</th><th>Hasta</th><th>Respaldado</th><th>Estado</th></tr></thead><tbody>${regItems.map((r, i) => {
+    const w = r.rows || [], f = w[0] || {}, l = w[w.length - 1] || {};
+    return `<tr class="pick" data-i="${i}" tabindex="0"><td class="l">${esc(r.n || r.k)}</td><td>${w.length}</td><td>${regDate(f.d)}</td><td>${regDate(l.d)}</td><td>${regDate(r.ad)}</td><td>${inRoster(r.id) ? "En seguimiento" : "Fuera de seguimiento"}</td></tr>`; }).join("")}</tbody></table>`;
+  $("#regMsg").textContent = "Toca un jugador para ver su historial.";
+}
+function regView(i) {
+  const r = regItems[i]; if (!r) return; regCur = r;
+  const heads = ["Fecha", "TEMP", "SEM", "EDAD", "Entrenamiento", ...SK_COLS.map(s => s.lab)];
+  const rows = (r.rows || []).slice().reverse().map(w => [dmy(w.d), w.t, w.s, w.a, w.f || "", ...SK_COLS.map((_, q) => (w.k || [])[q] ?? "")]);
+  $("#regWrap").innerHTML = `<table><thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(c => `<tr>${c.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("#regMsg").textContent = `${r.n || r.k} — ${rows.length} semanas (respaldado el ${regDate(r.ad)}).`;
+  $("#regBack").hidden = false; $("#regCopy").hidden = false; regCur._tsv = [heads.join("\t"), ...rows.map(c => c.join("\t"))].join("\n");
+}
+async function regCopy() { if (!regCur) return; try { await navigator.clipboard.writeText(regCur._tsv); toast("Tabla copiada"); } catch { toast("No se pudo copiar"); } }
 // la planificación que se sube a la nube es la última confirmada con «Guardar» (p.cf); lo pendiente queda solo en este navegador
 const cfOf = p => p.cf || p;
 const recOf = p => ({ k: p.k, lay: p.lay, plan: cfOf(p).plan || "", pid: p.pid == null ? null : p.pid, rows: p.rows, ...(p.arch ? { arch: 1 } : {}), ...(cfOf(p).pl && Object.keys(cfOf(p).pl).length ? { pl: cfOf(p).pl } : {}), ...(p.tm && Object.keys(p.tm).length ? { tm: p.tm } : {}), ...(p.sv && Object.keys(p.sv).length ? { sv: p.sv } : {}), ...(p.pp ? { pp: p.pp } : {}) });
@@ -1242,22 +1304,6 @@ async function syncPull() {
     if (T.dirty.length) await pushDirty(); else setSyncState("ok");
   } catch (err) { setSyncState("offline", explainSync(err)); }
 }
-// Restablecer: vuelve al historial original, también en la nube (lo que había allí se sobrescribe).
-async function resetAll() {
-  setStatus("Restableciendo…");
-  const pw = savedPw();
-  const seed = await fetchTraining(pw, true);
-  if (!seed) { setStatus(""); toast("No encontré el historial original (data/training.enc.json); no se cambió nada."); return; }
-  const old = T ? T.players.filter(p => !p.local).map(p => p.id).concat(Object.keys(T.gone || {})) : [];
-  const loc = T ? T.players.filter(p => p.local) : [];
-  const n = normT({ players: JSON.parse(JSON.stringify(seed.players)) });
-  n.dirty = n.players.map(p => p.id);
-  for (const p of n.players) p.t = nextT(rkey(p.id));
-  for (const id of old) if (!n.players.some(p => p.id === id)) { n.gone[id] = nextT(rkey(id)); n.dirty.push(id); }
-  n.players.push(...loc); T = n; saveT(); location.hash = "";
-  await load(false);
-}
-
 /* ─────────────── Datos de entrenamiento ───────────────
    Historial por jugador (semana a semana). Se guarda en este navegador. La primera vez se carga desde data/training.enc.json
    (cifrado con la contraseña de la página, lo genera cifrar-entrenamiento.mjs) y después se completa solo con los datos de cada jueves. */
@@ -1991,7 +2037,7 @@ async function load(force) {
   }
   setNotices(notices); setStatus("");
   render();
-  egrLoad();
+  egrLoad(); archiveTrainings();
   if (T && T.dirty.length) pushDirty(); else if (T && sync.key) setSyncState(sync.state === "offline" ? "offline" : "ok");
 }
 
@@ -2162,18 +2208,18 @@ function init() {
   });
   $("#addDel").addEventListener("click", () => {
     const tr = T.players.find(p => p.id === $("#addSel").value); if (!tr) return;
-    if (!confirm(`¿Eliminar para siempre el registro de ${tr.k}?\n\nSe borran sus ${tr.rows.length} semanas de historial de la nube y de todos tus dispositivos. No se puede deshacer.`)) return;
+    if (!confirm(`¿Eliminar para siempre el registro de ${tr.k}?\n\nSe borran sus ${tr.rows.length} semanas de historial de la nube y de todos tus dispositivos (si ya tiene respaldo, este se conserva en «Respaldos»). No se puede deshacer.`)) return;
     removePlayer(tr); fillAdd(); toast(`Se eliminó el registro de ${tr.k}.`);
   });
   window.addEventListener("focus", () => { if (T) render(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncPull(); });
   window.addEventListener("online", () => { sync.jsonp = false; syncPull(); });   // al volver de la página Alineaciones, se lee de nuevo
-  $("#reset").addEventListener("click", async () => {
-    if (!confirm("Esto borra TODOS los cambios de Entrenamiento (jugadores agregados o quitados incluidos), también los guardados en la nube y en tus otros dispositivos, y vuelve al historial original del archivo más la semana actual. No se puede deshacer. ¿Continuar?")) return;
-    const w = prompt("Para confirmar, escribe RESTABLECER:");
-    if (w == null || w.trim().toUpperCase() !== "RESTABLECER") { toast("Restablecer cancelado: no se cambió nada."); return; }
-    await resetAll();
-  });
+  $("#regWrap").addEventListener("click", ev => { const tr = ev.target.closest("tr.pick"); if (tr) regView(Number(tr.dataset.i)); });
+  $("#regWrap").addEventListener("keydown", ev => { const tr = ev.target.closest("tr.pick"); if (tr && ev.key === "Enter") regView(Number(tr.dataset.i)); });
+  $("#regBtn").addEventListener("click", regOpen);
+  $("#regClose").addEventListener("click", () => $("#regDlg").close());
+  $("#regBack").addEventListener("click", regList);
+  $("#regCopy").addEventListener("click", regCopy);
   $("#pwForm").addEventListener("submit", ev => {
     ev.preventDefault();
     const pw = $("#pwInput").value, dlg = $("#pwDlg"), res = dlg._res; dlg._res = null;

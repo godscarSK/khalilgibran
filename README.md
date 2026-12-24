@@ -441,3 +441,7 @@ v71c: la advertencia de intercambio ahora se basa en la posición que cada jugad
 - **Entrenamiento:** en la Planificación individual, nueva sección «Talento en la escuela» (Talento y R2 del jugador al egresar, leídos de Egresados en la nube; si no hay registro: «El talento de la escuela no se encuentra registrado para este jugador»).
 - **Juveniles – Estimaciones del DT:** Talento y R2 se completan desde Egresados cuando el juvenil ya no está en la tabla Juveniles (si no hay en ninguna, «—»; también se completa el nombre).
 - **«Nuevo»:** `fetch-team.mjs` ahora compara cada estimación por sus campos propios (semana, juveniles, resultado, nivel del DT) y no por la fila completa; y la página, si recibe datos antiguos con casi todo marcado, solo marca la última semana.
+
+### v78 — Entrenamiento
+- Se quitó el botón **Restablecer**.
+- Nuevo botón **Respaldos**: los entrenamientos de los jugadores en seguimiento se respaldan solos en la nube (registro «t<id>» en la hoja de Egresados; no requiere cambiar `est-sync.gs`) al abrir la página con conexión y cuando cambia el historial. El botón abre un registro con todos los respaldados (también los que ya no están en el plantel) y permite ver y copiar su historial semana a semana. Eliminar a un jugador de Entrenamiento no borra su respaldo.
